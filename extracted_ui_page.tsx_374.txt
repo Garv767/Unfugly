@@ -1,0 +1,6 @@
+/* TARGET:
+"                                 <div key={idx} className={`px-3 py-1 rounded-full text-[12px] font-semibold ${pillBg} ${pillText} shadow-sm border border-[rgba(255,255,255,0.1)]`}>\n\n                                 <div key={idx} className={`px-3 py-1 rounded-full text-[12px] font-semibold ${pillBg} ${pillText} shadow-sm border border-[rgba(255,255,255,0.1)]`}>"
+---
+REPLACEMENT:
+"                                 <div key={idx} className={`px-3 py-1 rounded-full text-[12px] font-semibold ${pillBg} ${pillText} shadow-sm border border-[rgba(255,255,255,0.1)]`}>"
+*/

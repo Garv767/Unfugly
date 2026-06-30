@@ -1,0 +1,6 @@
+/* TARGET:
+"           const match = firstCell.textContent.trim().match(/Day[\\s\\-]*(\\d)/i);"
+---
+REPLACEMENT:
+"           const match = firstCell.textContent.trim().match(/^(?:Day[\\s\\-]*)?(\\d+)/i);"
+*/

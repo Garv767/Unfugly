@@ -1,0 +1,43 @@
+/* TARGET 0:
+        th.style.color = '#000000';
+        th.style.fontWeight = 'normal';
+        th.style.fontSize = "10px";
+        
+        if (index === 0) {
+---
+REPLACEMENT 0:
+        th.style.color = '#000000';
+        th.style.fontWeight = 'normal';
+        th.style.fontSize = "10px";
+        th.style.borderRadius = '6px';
+        
+        if (index === 0) {
+*/
+
+/* TARGET 1:
+            td.style.backgroundColor = slot.bgColor;
+        } else {
+            td.style.backgroundColor = 'transparent';
+        }
+        td.style.color = '#ffffff'; 
+        td.style.padding = '8px 5px'; 
+        td.style.overflowWrap = 'anywhere';
+        td.style.wordBreak = 'normal';
+        td.style.whiteSpace = 'normal';
+        td.setAttribute('data-day', dayData.dayName);
+        td.setAttribute('data-col', j.toString());
+---
+REPLACEMENT 1:
+            td.style.backgroundColor = slot.bgColor;
+        } else {
+            td.style.backgroundColor = 'transparent';
+        }
+        td.style.color = '#ffffff'; 
+        td.style.padding = '8px 5px'; 
+        td.style.overflowWrap = 'anywhere';
+        td.style.wordBreak = 'normal';
+        td.style.whiteSpace = 'normal';
+        td.style.borderRadius = '6px';
+        td.setAttribute('data-day', dayData.dayName);
+        td.setAttribute('data-col', j.toString());
+*/

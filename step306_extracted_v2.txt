@@ -1,0 +1,42 @@
+  const [isEditMode, setIsEditMode] = useState(false);\
+  const [renderedHtml, setRenderedHtml] = useState<string>('');\
+  const [viewState, setViewState] = useState<'hide' | 'show' | 'modify'>('show');\
+  const [parsedData, setParsedData] = useState<any>(null);\
+  const [mobileDayIndex, setMobileDayIndex] = useState<number>(0);\
+\
+  useEffect(() => {
+
+=======================
+
+    if (timetableJSON && timetableJSON.days && timetableJSON.days.length > 0) {\
+        try {\
+            setParsedData(timetableJSON);\
+            const newHtml = renderTableFromJSON(timetableJSON);\
+            setRenderedHtml(newHtml);\
+        } catch (e) {\
+            console.error(\"Failed to render timetableJSON:\", e);\
+            setRenderedHtml(htmlContent);\
+        }\
+        return;\
+    }\
+\
+    // Parse and render HTML\
+    try {\
+        const parser = new DOMParser();\
+        const doc = parser.parseFromString(htmlContent || '', 'text/html');\
+        const table = doc.querySelector('table');\
+        if (table) {\
+            const parsed = parseTableToJSON(table);\
+            setParsedData(parsed);\
+            const newHtml = renderTableFromJSON(parsed);\
+            setRenderedHtml(newHtml);\
+        } else {\
+            setRenderedHtml(htmlContent || '');\
+        }\
+    } catch (e) {\
+        console.error(\"Failed to parse and render timetable:\", e);\
+        setRenderedHtml(htmlContent || '');\
+    }
+
+=======================
+

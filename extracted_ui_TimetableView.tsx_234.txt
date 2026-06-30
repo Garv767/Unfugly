@@ -1,0 +1,6 @@
+/* TARGET:
+"  }, [renderedHtml, courseData, editedSlots, isEditMode, viewState, calendarData]);"
+---
+REPLACEMENT:
+"  }, [renderedHtml, courseData, editedSlots, isEditMode, viewState, calendarData, testDayOrder]);"
+*/

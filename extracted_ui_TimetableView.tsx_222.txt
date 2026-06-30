@@ -1,0 +1,6 @@
+/* TARGET:
+"                (row as HTMLElement).style.boxShadow = 'inset 0 0 15px rgba(30,136,229,0.3)';"
+---
+REPLACEMENT:
+"                (row as HTMLElement).style.boxShadow = 'none';"
+*/

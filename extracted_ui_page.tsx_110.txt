@@ -1,0 +1,6 @@
+/* TARGET:
+"               <TimetableView \n                 htmlContent={data.timetableHTML || ''} \n                 timetableJSON={data.timetableJSON}\n                 courseData={data.courseData} \n                 netId={data.profileData.registrationNo} \n                 calendarData={calendarData}\n               />"
+---
+REPLACEMENT:
+"               <TimetableView \n                 htmlContent={data.timetableHTML || ''} \n                 timetableJSON={data.timetableJSON}\n                 courseData={data.courseData} \n                 netId={data.profileData.registrationNo} \n                 calendarData={calendarData}\n                 profileData={data.profileData}\n               />"
+*/

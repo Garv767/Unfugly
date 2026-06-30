@@ -1,0 +1,20 @@
+/* TARGET 0:
+        th.style.borderRadius = '6px';
+---
+REPLACEMENT 0:
+        th.style.borderRadius = '3px';
+*/
+
+/* TARGET 1:
+        thDay.style.borderRadius = '6px';
+---
+REPLACEMENT 1:
+        thDay.style.borderRadius = '3px';
+*/
+
+/* TARGET 2:
+            td.style.borderRadius = '6px';
+---
+REPLACEMENT 2:
+            td.style.borderRadius = '3px';
+*/

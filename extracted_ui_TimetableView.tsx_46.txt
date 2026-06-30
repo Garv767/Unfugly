@@ -1,0 +1,12 @@
+/* TARGET 0:
+    // Apply basic Tailwind classes to the raw table
+    table.classList.add('w-full', 'text-sm', 'text-left');
+    
+    table.querySelectorAll('th, td').forEach(cell => {
+      (cell as HTMLElement).classList.add('px-3', 'py-2', 'border', 'border-[#444]');
+    });
+
+---
+REPLACEMENT 0:
+    // Removed tailwind classes injection to exactly match extension styling
+*/
