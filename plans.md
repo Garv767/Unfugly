@@ -63,6 +63,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Courses without written exams (e.g. Community Connect, Indian Art Form, practicals) display a "Fully Internal" badge and hide TBA Hall/Seat/Time.
 - [x] past exam seats retention
   > *Status:* Completed (`[x]`). Caches seating history in `localStorage['unfugly_cached_exam_seats']` so yesterday's exam halls and seats remain visible after the official portal flushes them.
+- [ ] exam seats & hall ticket database persistence
+  > *Status:* Pending (`[ ]`). Since the portal wipe schedule is unknown, anytime exam seating or hall ticket details are available, automatically sync and snapshot them to the backend database under `user_academic_overrides` so historical seats are permanently preserved across devices.
 - [x] single top-level status banner
   > *Status:* Completed (`[x]`). Displays a single consolidated status banner at the top of the exams view instead of repeating status text on each card.
 
