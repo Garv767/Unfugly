@@ -98,7 +98,17 @@ Status legend:
 - [x] synchronous calendar caching
   > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
 - [x] dynamic calendar feed (.ics subscription)
-  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with ETag, 304 handling, Asia/Kolkata timezone mapping, and dormant account cutoff (>30 days inactive).
+  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping, 1-click token reset/revocation, and real-time class schedule mapping for the active semester.
+- [x] calendar anti-sharing honeypot & cache purge (RFC 5545 METHOD:CANCEL)
+  > *Status:* Completed (`[x]`). When a student resets their token or an unauthorized/shared feed is flagged, the server serves `METHOD:CANCEL` with `STATUS:CANCELLED` to force calendar clients (Apple/Google) to purge all cached timetable events, combined with a honeypot warning event directing leech devices to subscribe legitimately.
+- [ ] calendar feed options: auto-delete past / done classes
+  > *Status:* Pending (`[ ]`). Provide configurable options for the calendar subscription feed allowing students to automatically prune or hide classes that have already occurred, keeping device calendars focused strictly on upcoming sessions and reducing calendar clutter.
+- [ ] class reminder notifications (calendar VALARM alarms)
+  > *Status:* Pending (`[ ]`). Add native RFC 5545 VALARM audio/display alarms into the WebCal feed (e.g. 10 or 15 minutes before class starts) and optional webapp push notifications for upcoming lectures, labs, and room assignments.
+- [ ] class-wide assessment dates in academic calendar
+  > *Status:* Pending (`[ ]`). Support section-wide and batch-wide continuous assessment dates (CLA-1, CLA-2, midterms, lab practical evaluations, model exams, project submission deadlines) integrated directly into the academic calendar view and personal timetable feed.
+- [ ] reinstate calendar production caching (ETag, 304, dormancy cutoff)
+  > *Status:* Pending (`[ ]`). Before production release, re-enable conditional ETag / 304 Not Modified with a 1-hour stale-while-revalidate Cache-Control header and the 30-day dormant user cutoffs that were temporarily disabled during live testing.
 
 ### Student Feedback Automation
 - [x] feedback count fix
@@ -107,6 +117,10 @@ Status legend:
   > *Status:* Completed (`[x]`). Implemented in webapp feedback UI and `/api/v1/feedback/batch`.
 - [x] academia feedback via API (no Playwright) [Webapp & Extension]
   > *Status:* Completed (`[x]`). Reverse-engineered direct HTTP payload to submit Academia feedback in <500ms without headless browser instances, supported across both Webapp and Chrome Extension.
+- [x] feedback per-course ratings & custom comments
+  > *Status:* Completed (`[x]`). Supports setting individual letter ratings and distinct custom comments per course, with presets (All Excellent, Realistic/Varied, Custom Mode).
+- [ ] extension visual fill-only inspection mode (zero submit risk)
+  > *Status:* Pending (`[ ]`). In the Chrome Extension, allow students with 0 feedback attempts to click 'Fill Form Only', which populates all dropdowns and textareas on `academia.srmist.edu.in/#Course_Feedback` in their active browser tab so they can visually verify every question without clicking submit.
 - [ ] sp- feedback for 2030 (webapp feedback 2030)
   > *Status:* Pending (`[ ]`). Reverse-engineer and support Student Portal feedback submission for junior batches (>=2030).
 
@@ -196,8 +210,14 @@ Status legend:
   > *Status:* Completed (`[x]`). High-speed client-side ONNX solver in extension (`sp_content.js`).
 - [x] no cross-account session contamination
   > *Status:* Completed (`[x]`). Extension avoids syncing with open webapp tabs to prevent multi-user machine data leaks.
-- [ ] extension SP all imp pages to top re-ordering
-  > *Status:* Pending (`[ ]`). Re-orders Student Portal sidebar navigation to place high-frequency pages (Attendance, Internal Marks, Exam Timetable, Hall Ticket, Calendar) at the top.
+- [x] extension SP all imp pages to top re-ordering
+  > *Status:* Completed (`[x]`). Re-orders Student Portal sidebar navigation with drag-and-drop re-ordering, preserved dropdown groupings (Hostel & SAP), dark slate container, and top 'Unfugly' header.
+- [x] direct hall ticket PDF download
+  > *Status:* Completed (`[x]`). Injected direct PDF download / print button beside the official hyperlink on `StudentHallticket.jsp` and floating button on `StudentHallticketinner.jsp` for instant vector PDF generation.
+- [x] exam seats extraction & auto-sync to DB overrides
+  > *Status:* Completed (`[x]`). Automatically extracts exam seating details (Course Code, Date/Session, Hall No, Seat No) on SP and writes to local storage (`unfuglyData_{netId}.overrides.exam_seats` and `unfugly_cached_exam_seats`) while syncing to backend database via `POST /api/v2/sync/user-overrides`.
+- [x] SP cookie capturing & session auth probe
+  > *Status:* Completed (`[x]`). Intercepts SP session cookies (`JSESSIONID`, `TS9dec798a027`), actively probes official portal (`iden=17`), and authenticates extension via `POST /api/v2/auth/probe-sp`.
 - [ ] option to turn off Unfugly for each page separately
   > *Status:* Pending (`[ ]`). Discrete in-portal toggle switch allowing students to disable Unfugly enhancements on any specific page.
 - [ ] sync Academia button in SP timetable page

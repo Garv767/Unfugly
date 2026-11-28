@@ -821,22 +821,37 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
 ### 10.14 WebCal Feed, Headless-Free Feedback, PWA Theming & Isolated Scroll Architecture
 - **WebCal Subscription Feed (`GET /api/v2/calendar/feed/:token.ics` & `/feed-url`)**:
   - Implements native RFC 5545 `.ics` feed with `Asia/Kolkata` VTIMEZONE mapping for Apple Calendar, Google Calendar, and Outlook.
-  - Generates personalized timetable events with course code, title, classroom, and slot code, alongside university holidays and exam remarks.
-  - Implements `ETag` and `304 Not Modified` headers for instant zero-bandwidth caching.
-  - Handles 30-day dormant user cutoffs gracefully with a reactivation notice event.
-- **Headless-Free API Feedback Submission (`POST /api/v2/feedback/submit`)**:
+  - Generates personalized timetable events with course code, title, classroom, and slot code, alongside university holidays and exam remarks bound to the active semester (`2026_27_ODD`).
+  - **Sharing & Leak Prevention (Honeypot Architecture)**: Eliminates static `.ics` file downloads. Access is strictly bound to the student's personal `calendar_feed_token`. When reset or flagged for multi-subscriber abuse, the old token is archived into `revoked_calendar_tokens`. Instead of returning 404 (which causes calendar clients to retain their cached schedule copy), the server serves RFC 5545 `METHOD:CANCEL` with `STATUS:CANCELLED`, mandating that Apple Calendar, Google Calendar, and Outlook actively purge and wipe all cached timetable events from unauthorized devices, paired with a honeypot alert event directing leech devices to subscribe legitimately at https://unfugly.app.
+  - Configured with `Cache-Control: no-cache, no-store, must-revalidate` without 304 blocks during active development so calendar subscribers immediately receive updated class schedules.
+- **Headless-Free API Feedback Submission & Safe Test Mode (`POST /api/v2/feedback/submit`)**:
   - Eliminates Playwright and headless Chromium overhead for both Webapp and Chrome Extension.
   - Enables direct HTTP form submission with session cookies in <500ms, using <2MB RAM.
   - Strictly enforces single increment (`+1`) per submission.
+  - **Safe Dry-Run (Test Mode)**: Supports `dryRun: true` in the request body/header. Validates all enrolled student courses, 14 Theory criteria, 13 Practical criteria, and comment payloads, returning simulation confirmation without consuming the student's semester feedback quota or altering official SRM records. Live submission status is confirmed directly via SRM's official HTML confirmation and `GET /api/v2/feedback/status`.
 - **PWA Mobile Theme & Zero-Bezel Fix**:
-  - Set `theme_color: "#121212"` and `background_color: "#121212"` in `manifest.json` and exported `viewport` in `layout.tsx`, eliminating bright dodgerblue bezels and status bar artifacts on mobile devices.
+  - Set `theme_color: "#121212"` and `background_color: "#121212"` in `manifest.json`, exported multi-scheme `viewport` in `layout.tsx`, and set `overscroll-behavior-y: none` in `globals.css`, eliminating bright dodgerblue bezels and status bar artifacts on mobile devices.
 - **Desktop Sidebar Sticky Anchor & Isolated Main Scrolling**:
-  - `AppShell.tsx` isolates desktop scrolling to `lg:h-screen lg:overflow-y-auto` while `DesktopSidebar` remains fixed (`lg:sticky lg:top-4 h-[calc(100vh-32px)]`), ensuring the sidebar stays put regardless of page scroll length.
+  - `AppShell.tsx` locks the desktop layout to `h-screen w-screen overflow-hidden` with `DesktopSidebar` anchored as `flex-shrink-0 h-[calc(100vh-32px)]`. All page content scrolls strictly inside the single right pane (`overflow-y-auto`), ensuring the sidebar stays permanently stationary regardless of page scroll length.
 - **Mobile Calendar Independent List Scrolling & Accordion Grid**:
-  - Top mini-calendar grid sits within a collapsible smooth accordion.
+  - Top mini-calendar grid sits within a single collapsible smooth accordion card.
   - Bottom event list scrolls independently in its own container (`flex-1 min-h-0 overflow-y-auto`).
   - Auto-scrolling to Today on mount smoothly centers Today inside the list without scrolling the top grid out of view.
-  - User scrolling smoothly folds the grid into the accordion header rather than abruptly disappearing.
+  - User scrolling smoothly folds the grid into the accordion header rather than abruptly disappearing. All everyday "Regular Academic Working Day" remarks are filtered out.
+
+### 10.15 Extension Portal Injections: Direct PDF Hall Ticket, Exam Seats DB Sync & Cookie Auth Probing
+- **Direct PDF Hall Ticket Download (`extension/sp_content.js`)**:
+  - Injects a vector-styled `.unfugly-hallticket-pdf-btn` beside the official hall ticket hyperlinks on `StudentHallticket.jsp` and floating on `StudentHallticketinner.jsp`.
+  - Seamlessly renders a hidden printable `iframe` loaded with official print CSS (`@page { size: A4 portrait; margin: 8mm; }`), invoking `iframe.contentWindow.print()` for instant 100% vector fidelity PDF generation with zero backend latency or server roundtrips.
+- **Exam Seats Extraction & Auto-Sync to Database Overrides**:
+  - Automatically parses exam seating tables (Course Code, Date/Session, Hall No, Seat No) upon viewing on Student Portal.
+  - Formats keys as `${courseCode}_${dateSession}` (e.g., `21CSC302J_21/11/2026 FN`) and value `{ seatNo, hallNo }`.
+  - Persists directly into `localStorage['unfuglyData_' + netId.toLowerCase()].overrides.exam_seats` and `localStorage['unfugly_cached_exam_seats']` for instant webapp consumption.
+  - Automatically triggers `POST /api/v2/sync/user-overrides` via `extension/background.js` to persist exam seat overrides to the Supabase database.
+- **Session Cookie Capturing & Active SP Auth Probing**:
+  - Automatically captures portal session cookies (`JSESSIONID`, `TS9dec798a027`) on authenticated `sp.srmist.edu.in` views.
+  - Executes active background probe against `students/report/studentPersonalDetails.jsp` (`iden=17`) to verify session validity.
+  - Dispatches validated session cookies to `POST /api/v2/auth/probe-sp` to establish seamless extension authentication without prompting students for credentials.
 
 ---
 

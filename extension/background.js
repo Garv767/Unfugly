@@ -58,6 +58,21 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleSolveSpCaptcha(request, sendResponse);
     return true; // Keep message channel open for async response
   }
+
+  if (request.action === "capture_and_sync_sp_session") {
+    handleCaptureAndSyncSpSession(request, sendResponse);
+    return true; // Keep message channel open for async response
+  }
+
+  if (request.action === "sync_exam_seats_to_db") {
+    handleSyncExamSeats(request, sendResponse);
+    return true; // Keep message channel open for async response
+  }
+
+  if (request.action === "get_sp_cookies") {
+    handleGetSpCookies(sendResponse);
+    return true;
+  }
 });
 
 let creatingOffscreenPromise = null;
@@ -217,3 +232,125 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     chrome.tabs.update(tabId, { url: 'https://dld.srmist.edu.in/ktretecurricula/#/' });
   }
 });
+
+// =====================================================================
+// Student Portal (SP) Session Cookie Interception & Backend Auth Probing
+// =====================================================================
+async function handleGetSpCookies(sendResponse) {
+  try {
+    const srmCookies = await chrome.cookies.getAll({ domain: "srmist.edu.in" });
+    const spCookies = await chrome.cookies.getAll({ domain: "sp.srmist.edu.in" });
+    const combined = [...srmCookies, ...spCookies];
+    const seen = new Set();
+    const deduped = combined.filter(c => {
+      const key = `${c.name}@${c.domain}@${c.path}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const cookieHeader = deduped.map(c => `${c.name}=${c.value}`).join('; ');
+    sendResponse({ success: true, cookies: deduped, cookieHeader });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handleCaptureAndSyncSpSession(request, sendResponse) {
+  try {
+    const srmCookies = await chrome.cookies.getAll({ domain: "srmist.edu.in" });
+    const spCookies = await chrome.cookies.getAll({ domain: "sp.srmist.edu.in" });
+    const combined = [...srmCookies, ...spCookies];
+    const seen = new Set();
+    const deduped = combined.filter(c => {
+      const key = `${c.name}@${c.domain}@${c.path}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    const cookieHeader = deduped.map(c => `${c.name}=${c.value}`).join('; ');
+    const netId = (request.netId || '').trim().toUpperCase();
+
+    // Cache cookies in chrome.storage.local
+    chrome.storage.local.set({
+      unfuglySpCookies: cookieHeader,
+      unfuglySpLastCaptured: Date.now(),
+      unfuglyNetId: netId
+    });
+
+    // Probing: Validate session against SP student personal details
+    let probeSuccess = false;
+    try {
+      const probeRes = await fetch('https://sp.srmist.edu.in/srmiststudentportal/students/report/studentPersonalDetails.jsp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Origin': 'https://sp.srmist.edu.in',
+          'Referer': 'https://sp.srmist.edu.in/srmiststudentportal/students/template/HRDSystem.jsp'
+        },
+        body: 'iden=17&filter=&hdnFormDetails=1&csrfPreventionSalt='
+      });
+      if (probeRes.ok) {
+        const text = await probeRes.text();
+        if (!text.includes('youLogin.jsp') && text.length > 200) {
+          probeSuccess = true;
+          chrome.storage.local.set({ unfuglySpSessionValid: true, unfuglySpLastProbed: Date.now() });
+        }
+      }
+    } catch (_) {}
+
+    // Transmit session to Unfugly backend for extension auth & profile sync
+    try {
+      await fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-sp-cookies': cookieHeader
+        },
+        body: JSON.stringify({
+          netId: netId,
+          cookies: cookieHeader,
+          probeVerified: probeSuccess,
+          timestamp: Date.now()
+        })
+      });
+    } catch (_) {}
+
+    sendResponse({ success: true, probeSuccess, cookieCount: deduped.length });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handleSyncExamSeats(request, sendResponse) {
+  try {
+    const { netId, examSeats } = request;
+    if (!examSeats || !Object.keys(examSeats).length) {
+      sendResponse({ success: false, error: 'No seats provided' });
+      return;
+    }
+
+    // 1. Update in chrome.storage.local
+    chrome.storage.local.get(['unfuglyExamSeats'], (res) => {
+      const current = res.unfuglyExamSeats || {};
+      Object.assign(current, examSeats);
+      chrome.storage.local.set({ unfuglyExamSeats: current });
+    });
+
+    // 2. Sync to Unfugly backend (appends to user_academic_overrides.exam_seats)
+    fetch('https://unfugly-backend.onrender.com/api/v2/sync/user-overrides', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        netId: (netId || '').trim().toUpperCase(),
+        exam_seats: examSeats
+      })
+    }).catch(() => {});
+
+    sendResponse({ success: true });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
