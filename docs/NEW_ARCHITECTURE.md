@@ -451,6 +451,25 @@ sequenceDiagram
 - **Admin Ingestion**: The admin pastes raw paper text or uploads paper images/PDFs. The backend LLM/OCR worker extracts questions, assigns Bloom taxonomy levels, and indexes them by subject code.
 - **Student Experience**: In a dedicated paid tab, students view high-probability questions grouped by syllabus unit, sorted by frequency, with practice tracking.
 
+### 5.6 SRM Staff Finder 1-Click Lookup Integration (Webapp & Companion Extension)
+To eliminate the friction of searching for faculty cabins, official email addresses, phone extensions, and department designations:
+- **Canonical Lookup URL Generator (`convertFacultyNameToUrl`)**:
+  - Normalizes raw faculty strings across both portals (e.g. `"Dr. Karthick SA (103241)"`, `"Manoj KumarRana"`, `"Prof. Sundari K"`):
+    1. Removes trailing employee IDs and brackets (`\s*\(?\d+\)?.*$`).
+    2. Splits accidental camelCase concatenations (`([a-z])([A-Z])` $\to$ `$1 $2`).
+    3. Strips honorific prefixes (`Dr.`, `Mr.`, `Mrs.`, `Ms.`, `Prof.`).
+  - Generates the standard deep link:
+    $$\text{URL} = \text{"https://www.srmist.edu.in/staff-finder/?unfugly_faculty="} + \text{encodeURIComponent}(\text{cleanedName})$$
+- **Webapp Integration**:
+  - **Marks View**: Clicking the teacher's name on any course evaluation card directly opens the SRM Staff Finder in a new tab with an inline external vector icon.
+  - **Timetable View (Mobile & Desktop)**: 
+    - Mobile card view renders faculty attribution alongside slot badges with 1-click Staff Finder links.
+    - Desktop view incorporates faculty links into slot hover tooltips and interactive slot details inspection.
+  - **Attendance View**: Course summary headers link faculty names to their respective Staff Finder profile when mapped in `courseData`.
+- **Chrome Extension Integration**:
+  - **Automated Lookup Assistant (`staffFinderAssistant.js`)**: Matches `https://www.srmist.edu.in/staff-finder/*`. Automatically extracts the `unfugly_faculty` query parameter, populates `input[name="faculty"]`, and triggers form submission with zero student clicks.
+  - **In-Portal DOM Enrichment (`content.js` & `sp_content.js`)**: Transforms static faculty text columns across Academia (Course Allotment, Marks) and Student Portal (Timetable, Course List) into interactive styled links.
+
 ---
 
 ## 6. Payment & Subscription Provider Recommendation
@@ -483,6 +502,15 @@ For college students in India, **Razorpay Standard Checkout & UPI Payment Links*
 ### 7.2 Campus Marketplace
 - Peer-to-peer buying and selling for textbooks, calculators, lab coats, and electronics.
 - Verified accounts tied to SRM NetID eliminate anonymous scammers.
+
+### 7.3 Dedicated Database Schemas for Multi-App Isolation
+To ensure clean isolation, modularity, and security boundaries between the core academic engine and multi-app expansions, Convoy and Campus Marketplace tables reside in dedicated PostgreSQL schemas:
+- **`convoy` schema**:
+  - `convoy.convoy_rides` (aliased as `convoy.rides` view)
+  - `convoy.convoy_bookings` (aliased as `convoy.bookings` view)
+- **`marketplace` schema**:
+  - `marketplace.marketplace_listings` (aliased as `marketplace.items` view)
+- Supabase roles (`postgres`, `anon`, `authenticated`, `service_role`) hold granted permissions on both `convoy` and `marketplace` schemas.
 
 ---
 
@@ -788,6 +816,26 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
   - The webapp automatically seals completed semester data structures into permanent, indexed client storage (IndexedDB / persistent `localStorage`) keyed by `unfugly_archive_${netId}_${semesterKey}` (e.g. `unfugly_archive_gr2383_2025_26_EVEN`).
   - **Zero-Ping Cache Invalidation Policy**: Historical archives are immutable; once sealed at semester conclusion, subsequent reads for past terms are served 100% locally on the device with strictly zero backend network requests or server pings.
   - **Graceful Offline Availability**: Students can inspect previous semester schedules, attendance margins, and marks breakdowns completely offline without requiring active network connectivity or live portal sessions.
+
+### 10.14 WebCal Feed, Headless-Free Feedback, PWA Theming & Isolated Scroll Architecture
+- **WebCal Subscription Feed (`GET /api/v2/calendar/feed/:token.ics` & `/feed-url`)**:
+  - Implements native RFC 5545 `.ics` feed with `Asia/Kolkata` VTIMEZONE mapping for Apple Calendar, Google Calendar, and Outlook.
+  - Generates personalized timetable events with course code, title, classroom, and slot code, alongside university holidays and exam remarks.
+  - Implements `ETag` and `304 Not Modified` headers for instant zero-bandwidth caching.
+  - Handles 30-day dormant user cutoffs gracefully with a reactivation notice event.
+- **Headless-Free API Feedback Submission (`POST /api/v2/feedback/submit`)**:
+  - Eliminates Playwright and headless Chromium overhead for both Webapp and Chrome Extension.
+  - Enables direct HTTP form submission with session cookies in <500ms, using <2MB RAM.
+  - Strictly enforces single increment (`+1`) per submission.
+- **PWA Mobile Theme & Zero-Bezel Fix**:
+  - Set `theme_color: "#121212"` and `background_color: "#121212"` in `manifest.json` and exported `viewport` in `layout.tsx`, eliminating bright dodgerblue bezels and status bar artifacts on mobile devices.
+- **Desktop Sidebar Sticky Anchor & Isolated Main Scrolling**:
+  - `AppShell.tsx` isolates desktop scrolling to `lg:h-screen lg:overflow-y-auto` while `DesktopSidebar` remains fixed (`lg:sticky lg:top-4 h-[calc(100vh-32px)]`), ensuring the sidebar stays put regardless of page scroll length.
+- **Mobile Calendar Independent List Scrolling & Accordion Grid**:
+  - Top mini-calendar grid sits within a collapsible smooth accordion.
+  - Bottom event list scrolls independently in its own container (`flex-1 min-h-0 overflow-y-auto`).
+  - Auto-scrolling to Today on mount smoothly centers Today inside the list without scrolling the top grid out of view.
+  - User scrolling smoothly folds the grid into the accordion header rather than abruptly disappearing.
 
 ---
 

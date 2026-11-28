@@ -58,8 +58,25 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
   const [months, setMonths] = useState<string[]>([]);
   const [monthGridCollapsed, setMonthGridCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [copiedFeed, setCopiedFeed] = useState(false);
+
+  const handleSubscribeCalendar = async () => {
+    try {
+      const res = await authFetch(`${API_URL}/api/v2/calendar/feed-url`);
+      const data = await res.json();
+      if (data?.webcalUrl) {
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(data.webcalUrl);
+          setCopiedFeed(true);
+          setTimeout(() => setCopiedFeed(false), 3000);
+        }
+        window.open(data.webcalUrl, '_blank');
+      }
+    } catch (_) {}
+  };
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const listContainerRef = useRef<HTMLDivElement>(null);
 
   const now = new Date();
   const todayDateStr = String(now.getDate());
@@ -195,25 +212,31 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    // Auto-scroll to Today's date on mobile so today is visible with 1-2 dates above & below
+    // Auto-scroll to Today's date in the independent list on mobile so the top grid remains visible
     if (isCurrentMonth) {
       const timer = setTimeout(() => {
-        const el = document.getElementById(`evt-${todayDateStr}`);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const listEl = listContainerRef.current;
+        const targetEl = document.getElementById(`evt-${todayDateStr}`);
+        if (listEl && targetEl) {
+          const targetOffset = targetEl.offsetTop - listEl.offsetTop - 12;
+          listEl.scrollTo({ top: Math.max(0, targetOffset), behavior: 'smooth' });
         }
       }, 350);
       return () => clearTimeout(timer);
     }
   }, [selectedMonth, isCurrentMonth, todayDateStr]);
 
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const scrollTop = e.currentTarget.scrollTop;
     if (scrollTop > 80 && !monthGridCollapsed) {
       setMonthGridCollapsed(true);
-    } else if (scrollTop <= 15 && monthGridCollapsed) {
+    } else if (scrollTop <= 10 && monthGridCollapsed) {
       setMonthGridCollapsed(false);
     }
+  };
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    // Desktop main scroll handler
   };
 
   const calendarData = semesterDataCache[selectedSemester];
@@ -274,6 +297,18 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
           <span className="text-[11px] text-gray-400">{formatSemesterLabel(selectedSemester)}</span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleSubscribeCalendar}
+            className="p-2 text-gray-400 hover:text-white rounded-lg bg-[#2a2a2a] border border-[#444] transition-colors cursor-pointer"
+            title={copiedFeed ? 'WebCal Link Copied!' : 'Sync to Calendar via WebCal'}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
+              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+              <line x1="16" x2="16" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="2" y2="6" />
+              <line x1="3" x2="21" y1="10" y2="10" />
+            </svg>
+          </button>
           <button
             onClick={handleRefreshCalendar}
             disabled={refreshing}
@@ -426,26 +461,41 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                   </span>
                 )}
               </div>
-              <button
-                onClick={handleRefreshCalendar}
-                disabled={refreshing}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
-                title="Refresh academic calendar"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleSubscribeCalendar}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                  title="Subscribe to timetable in Google/Apple Calendar via WebCal"
                 >
-                  <polyline points="23 4 23 10 17 10"></polyline>
-                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                </svg>
-                <span>{refreshing ? 'Refreshing...' : 'Refresh Calendar'}</span>
-              </button>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
+                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                    <line x1="16" x2="16" y1="2" y2="6" />
+                    <line x1="8" x2="8" y1="2" y2="6" />
+                    <line x1="3" x2="21" y1="10" y2="10" />
+                  </svg>
+                  <span>{copiedFeed ? 'Link Copied!' : 'Sync to Calendar (.ics)'}</span>
+                </button>
+                <button
+                  onClick={handleRefreshCalendar}
+                  disabled={refreshing}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                  title="Refresh academic calendar"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+                  >
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  <span>{refreshing ? 'Refreshing...' : 'Refresh Calendar'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Desktop Grid View */}
@@ -494,13 +544,13 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                       </span>
                     </div>
                     {isToday && (
-                      <div className="flex justify-center my-1">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-black uppercase tracking-wider shadow-sm">
+                      <div className="flex justify-center mb-1">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500 text-black uppercase tracking-wider shadow-sm">
                           Today
                         </span>
                       </div>
                     )}
-                    <div className="text-sm text-[#bbb] flex-grow overflow-hidden text-ellipsis leading-snug">
+                    <div className="text-xs text-[#bbb] flex-grow overflow-y-auto leading-snug custom-scrollbar max-h-[50px]">
                       {dayInfo.event !== '-' ? dayInfo.event : ''}
                     </div>
                   </div>
@@ -508,95 +558,114 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
               })}
             </div>
 
-            {/* Mobile View with Accordion-Folding Month Grid */}
-            <div className="md:hidden flex flex-col w-full">
-              {/* Accordion header folding on scroll */}
-              <div
-                onClick={() => setMonthGridCollapsed(!monthGridCollapsed)}
-                className="flex items-center justify-between p-3 rounded-xl bg-[#1e1e1e] border border-[#333] cursor-pointer hover:bg-[#252525] transition-colors mb-3 sticky top-0 z-20 backdrop-blur-md shadow-md select-none"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-white">{selectedMonth} Calendar Grid</span>
-                  {isCurrentMonth && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      Today: {todayDateStr}
-                    </span>
-                  )}
+            {/* Mobile View with Top Collapsible Accordion Month Grid and Independent Scrolling List */}
+            <div className="md:hidden flex flex-col flex-1 min-h-0 w-full overflow-hidden">
+              {/* Accordion Container on Top */}
+              <div className="flex-shrink-0 transition-all duration-300">
+                <div
+                  onClick={() => setMonthGridCollapsed(!monthGridCollapsed)}
+                  className="flex items-center justify-between p-3 rounded-xl bg-[#1e1e1e] border border-[#333] cursor-pointer hover:bg-[#252525] transition-colors mb-2 select-none shadow-md"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-white">{selectedMonth} Calendar Grid</span>
+                    {isCurrentMonth && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        Today: {todayDateStr}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 text-xs text-gray-400 font-medium">
+                    <span>{monthGridCollapsed ? 'Expand Grid' : 'Fold'}</span>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      className={`transition-transform duration-300 ${monthGridCollapsed ? '' : 'rotate-180'}`}
+                    >
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 text-xs text-gray-400 font-medium">
-                  <span>{monthGridCollapsed ? 'Expand Grid' : 'Fold'}</span>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className={`transition-transform duration-200 ${monthGridCollapsed ? '' : 'rotate-180'}`}
-                  >
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
+
+                {/* Collapsible Grid Body with smooth transition */}
+                <div className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                  monthGridCollapsed ? 'max-h-0 opacity-0 mb-0 pointer-events-none' : 'max-h-[350px] opacity-100 mb-2'
+                }`}>
+                  <div className="grid grid-cols-7 gap-1 w-full p-2 rounded-xl bg-[#181818] border border-[#2a2a2a]">
+                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+                      <div key={i} className="text-center font-bold text-xs text-[#aaa] pb-1">
+                        {d}
+                      </div>
+                    ))}
+
+                    {(() => {
+                      let startDayIndex = 0;
+                      if (calendarData[selectedMonth]['1'] && calendarData[selectedMonth]['1'].day) {
+                        startDayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(calendarData[selectedMonth]['1'].day);
+                        if (startDayIndex === -1) startDayIndex = 0;
+                      }
+                      return Array.from({ length: startDayIndex }).map((_, i) => (
+                        <div key={`empty-mob-${i}`} className=""></div>
+                      ));
+                    })()}
+
+                    {Array.from({ length: 31 }).map((_, i) => {
+                      const dateStr = (i + 1).toString();
+                      if (!calendarData[selectedMonth][dateStr]) return null;
+
+                      const dayInfo = calendarData[selectedMonth][dateStr];
+                      const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
+                      const hasEvent = dayInfo.event && dayInfo.event !== '-';
+                      const isToday = isCurrentMonth && dateStr === todayDateStr;
+
+                      return (
+                        <div
+                          key={`mob-${dateStr}`}
+                          className="flex flex-col items-center justify-center aspect-square p-0.5 cursor-pointer hover:scale-110 transition-transform"
+                          onClick={() => {
+                            const listEl = listContainerRef.current;
+                            const targetEl = document.getElementById(`evt-${dateStr}`);
+                            if (listEl && targetEl) {
+                              const targetOffset = targetEl.offsetTop - listEl.offsetTop - 12;
+                              listEl.scrollTo({ top: Math.max(0, targetOffset), behavior: 'smooth' });
+                            }
+                          }}
+                        >
+                          <div className={`w-full h-full flex items-center justify-center rounded-full text-xs font-semibold relative ${
+                            isToday
+                              ? 'bg-emerald-500 text-black font-extrabold ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
+                              : (isHoliday ? 'text-[#ef5350] bg-red-900/20' : 'text-white')
+                          }`}>
+                            {dateStr}
+                            {hasEvent && !isToday && <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#1E88E5]"></div>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              {!monthGridCollapsed && (
-                <div className="grid grid-cols-7 gap-1 w-full mb-5 p-2 rounded-xl bg-[#181818] border border-[#2a2a2a] transition-all">
-                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                    <div key={i} className="text-center font-bold text-xs text-[#aaa] pb-1">
-                      {d}
-                    </div>
-                  ))}
-
-                  {(() => {
-                    let startDayIndex = 0;
-                    if (calendarData[selectedMonth]['1'] && calendarData[selectedMonth]['1'].day) {
-                      startDayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(calendarData[selectedMonth]['1'].day);
-                      if (startDayIndex === -1) startDayIndex = 0;
-                    }
-                    return Array.from({ length: startDayIndex }).map((_, i) => (
-                      <div key={`empty-mob-${i}`} className=""></div>
-                    ));
-                  })()}
-
-                  {Array.from({ length: 31 }).map((_, i) => {
-                    const dateStr = (i + 1).toString();
-                    if (!calendarData[selectedMonth][dateStr]) return null;
-
-                    const dayInfo = calendarData[selectedMonth][dateStr];
-                    const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
-                    const hasEvent = dayInfo.event && dayInfo.event !== '-';
-                    const isToday = isCurrentMonth && dateStr === todayDateStr;
-
-                    return (
-                      <div
-                        key={`mob-${dateStr}`}
-                        className="flex flex-col items-center justify-center aspect-square p-0.5 cursor-pointer hover:scale-110 transition-transform"
-                        onClick={() => {
-                          document.getElementById(`evt-${dateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }}
-                      >
-                        <div className={`w-full h-full flex items-center justify-center rounded-full text-xs font-semibold relative ${
-                          isToday
-                            ? 'bg-emerald-500 text-black font-extrabold ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
-                            : (isHoliday ? 'text-[#ef5350] bg-red-900/20' : 'text-white')
-                        }`}>
-                          {dateStr}
-                          {hasEvent && !isToday && <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#1E88E5]"></div>}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Event List with Today Auto-Scroll */}
-              <div className="flex flex-col space-y-3 pb-24">
-                <div className="flex items-center justify-between">
+              {/* Independently Scrollable Bottom Event List */}
+              <div
+                ref={listContainerRef}
+                onScroll={handleListScroll}
+                className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col space-y-3 pb-24 pr-0.5"
+              >
+                <div className="flex items-center justify-between pt-1">
                   <h3 className="text-white font-bold text-sm">Schedule & Events</h3>
                   {isCurrentMonth && (
                     <button
                       onClick={() => {
-                        document.getElementById(`evt-${todayDateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        const listEl = listContainerRef.current;
+                        const targetEl = document.getElementById(`evt-${todayDateStr}`);
+                        if (listEl && targetEl) {
+                          const targetOffset = targetEl.offsetTop - listEl.offsetTop - 12;
+                          listEl.scrollTo({ top: Math.max(0, targetOffset), behavior: 'smooth' });
+                        }
                       }}
                       className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
                     >

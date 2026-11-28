@@ -95,16 +95,16 @@ Status legend:
   > *Status:* Completed (`[x]`). Month grid smoothly collapses into header accordion when scrolling through the date feed.
 - [x] synchronous calendar caching
   > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
-- [ ] dynamic calendar feed (.ics subscription)
-  > *Status:* Pending (`[ ]`). Dynamic `.ics` subscription route (`/api/v2/calendar/feed.ics`) with ETag, 304 handling, semester token rotation, and dormant account cutoff (>30 days inactive).
+- [x] dynamic calendar feed (.ics subscription)
+  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with ETag, 304 handling, Asia/Kolkata timezone mapping, and dormant account cutoff (>30 days inactive).
 
 ### Student Feedback Automation
 - [x] feedback count fix
   > *Status:* Completed (`[x]`). Enforces strict single increment (`+1`) per submission.
 - [x] automated Academia feedback (v1 Playwright)
   > *Status:* Completed (`[x]`). Implemented in webapp feedback UI and `/api/v1/feedback/batch`.
-- [ ] academia feedback via API (no Playwright)
-  > *Status:* Pending (`[ ]`). Reverse-engineer direct HTTP payload to submit Academia feedback in <500ms without headless browser instances.
+- [x] academia feedback via API (no Playwright) [Webapp & Extension]
+  > *Status:* Completed (`[x]`). Reverse-engineered direct HTTP payload to submit Academia feedback in <500ms without headless browser instances, supported across both Webapp and Chrome Extension.
 - [ ] sp- feedback for 2030 (webapp feedback 2030)
   > *Status:* Pending (`[ ]`). Reverse-engineer and support Student Portal feedback submission for junior batches (>=2030).
 

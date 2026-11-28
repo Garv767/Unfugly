@@ -104,7 +104,7 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
   const cleanSemester = semester ? String(semester).replace(/semester/i, '').trim() : '5';
 
   return (
-    <aside className="hidden lg:flex w-[260px] xl:w-[280px] bg-[#2a2a2a] m-4 mr-2 rounded-2xl p-6 flex-col flex-shrink-0 h-[calc(100vh-32px)] overflow-y-auto custom-scrollbar select-none">
+    <aside className="hidden lg:flex w-[260px] xl:w-[280px] bg-[#2a2a2a] m-4 mr-2 rounded-2xl p-6 flex-col flex-shrink-0 h-[calc(100vh-32px)] lg:sticky lg:top-4 overflow-y-auto custom-scrollbar select-none z-30">
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-white text-2xl font-bold tracking-tight">Profile</h2>
         {activePage && activePage !== 'dashboard' && (
