@@ -321,22 +321,23 @@ Cloud hosting environments (Render, AWS, GCP) reside on datacenter ASNs that are
      does the system flag `isInvalidCredentials: true` and prompt the user to re-enter/update their Student Portal password.
    - For all other errors (transient network timeout, rare OCR misread), the scraper retries up to 5 attempts silently or reports a temporary portal sync unavailability without falsely claiming the user's password was wrong.
 
-### 4.6 Automated 100% Offline Extension ONNX Captcha Solver (`sp_content.js`)
-When a student opens Student Portal (`https://sp.srmist.edu.in/...`):
-1. **Zero-Click Page Load Detection & Race-Condition Immunity**:
+### 4.6 Student Portal Live DOM Manipulation & Backend Cookie Validation (`sp_content.js`)
+The Unfugly extension functions as an in-portal live DOM enhancer with **no popup window** and **no separate extension login**:
+1. **Zero-Click In-Process ONNX Captcha Solver**:
    - `sp_content.js` monitors `#captcha` and `#secure_captcha` / `#captchaImg`.
-   - **Race-Condition Elimination**: Solves the previous race condition where uninitialized `data-src` reads and `DOMObserver` loops triggered premature extraction before `guardlogin.js` finished loading the real image. The solver strictly waits until `img.src` is a resolved `blob:` URL (`blob:https://sp.srmist.edu.in/...`) with verified positive dimensions (`img.naturalWidth > 0`).
-   - A single-pass mutex (`solvedBlobUrl`) ensures each captcha blob is solved exactly once, ignoring internal DOM updates caused by badge rendering.
-2. **100% Offline Local In-Extension ONNX Solver**:
-   - Operates completely client-side without any cloud backend server dependencies.
-   - Bundles `onnxruntime-web` (`ort.min.js`, `ort-wasm.wasm`, `ort-wasm-simd.wasm`), `common_old.onnx` (13.6MB), and `charsets.json` inside `extension/lib/onnx/`.
-   - Leverages a dedicated Manifest V3 **Offscreen Document** (`extension/offscreen.html` + `extension/offscreen.js`) running under extension origin permissions (`chrome-extension://...` with `script-src 'self' 'wasm-unsafe-eval'`), executing bilinear image resize to height 64 and CTC greedy collapse decoding in sub-50ms directly on the student's hardware.
-3. **UI Reflection & Signature Styling**:
-   - Populates `#captcha` using native prototype descriptor setters and synthetic `input`/`change` events.
-   - **Signature Unfugly Border**: Applies `#00E676` (Unfugly neon emerald) border and glowing box-shadow (`box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.22)`).
-   - **UI Verification Badge**: Injects a sleek glassmorphic pill badge directly beneath the captcha field displaying the exact solved text (`Solved with by Unfugly: [ABC123]`) with an instant re-solve button, allowing students to verify the solution against the image.
-   - **Hover Tooltip**: Displays `"Solved with by Unfugly"` on hover across both the input and the badge.
-   - **Auto-Refresh Observer**: Automatically detects when a student clicks the captcha image or the `#btnRefresh` recycle icon, resetting the solved blob lock and seamlessly re-solving the new challenge.
+   - Bundles `onnxruntime-web` and `common_old.onnx` via offscreen document, executing bilinear resize and CTC greedy collapse decoding in sub-50ms directly on the student's hardware.
+   - Injects solved captcha into the input field and displays the emerald verification badge.
+2. **Backend Cookie Handshake & Verification (No Separate Extension Login)**:
+   - The student logs into Student Portal (`sp.srmist.edu.in`) using their normal university workflow.
+   - Upon successful entry (`students/template/HRDSystem.jsp`), the extension intercepts the active Student Portal session cookies (`JSESSIONID`, `TS9dec798a027`) and transmits them to the Unfugly backend.
+   - The backend validates the session by actively probing the official Student Portal (`studentPersonalDetails.jsp` / `iden=17`), verifying the student's NetID, full name, registration number, and gender.
+   - **No Ephemeral Token Leaking Across Tabs**: The extension never injects tokens into unrelated tabs or auto-syncs from open browser tabs, eliminating cross-account contamination when students share computers or switch accounts.
+3. **Direct Live DOM Manipulation & Page Re-ordering**:
+   - Re-orders all important SP navigation pages (Attendance, Internal Marks, Exam Timetable, Hall Ticket, Academic Calendar) directly to the top of the portal sidebar for instant access.
+   - **Per-Page Unfugly Toggle**: Adds a clean, discrete toggle control on every enhanced portal view allowing students to disable Unfugly enhancements for that specific page individually if desired.
+4. **SP Timetable Academia Sync Bridge (Batch <= 2029)**:
+   - On the Student Portal timetable page, for seniors whose timetable resides on Academia, the extension injects a native-styled **"Sync Academia Timetable"** action button.
+   - Clicking this button prompts the senior student for their Academia password, validates it directly through `/api/v2/auth/connect-academia`, and vaults the credential into the Supabase database for continuous schedule sync.
 
 ---
 
@@ -436,12 +437,19 @@ For college students in India, **Razorpay Standard Checkout & UPI Payment Links*
 
 ## 7. Multi-App Expansion: Convoy & Marketplace
 
-### Convoy (Campus Carpooling)
-- Built on top of the same `profiles` table.
-- Drivers post rides with `gender_preference` (`'female_only'`, `'male_only'`, `'any'`).
-- The booking system verifies the passenger's `profiles.gender` before confirming reservations, providing authentic portal-verified safety.
+### 7.1 Unified NetID Identity & Zero-Trust Separation
+- **Strict User-Facing Naming**: The user identifier across all apps is strictly **SRM NetID** (`gr2383` or `${user_net_id}@srmist.edu.in`). Never label it "Unfugly ID" to users.
+- **Privacy Separation**: Convoy and Campus Marketplace **NEVER** ask for a "Student Portal Password".
+  - Login on Convoy and Marketplace defaults to **Email OTP** to the student's `@srmist.edu.in` address or their **Unfugly Password** (if set).
+- **Convoy Gender Verification Flow**:
+  - Drivers post rides with `gender_preference` (`'female_only'`, `'male_only'`, `'any'`).
+  - Booking or hosting a `female_only` ride strictly requires verified gender (`profiles.gender = 'female'`), which is scraped exclusively from official Student Portal Personal Details (`iden=17`).
+  - **Existing DB Check**: If `gender` is already present in `profiles` in the database (e.g. from prior webapp or SP connection), the student is **already verified** and no prompt is shown.
+  - Only if `gender` is absent from the database does Convoy present:
+    > *"Want to auto-verify your student profile and gender? Connect Student Portal on Unfugly."*
+    Connecting Student Portal once verifies gender permanently.
 
-### Campus Marketplace
+### 7.2 Campus Marketplace
 - Peer-to-peer buying and selling for textbooks, calculators, lab coats, and electronics.
 - Verified accounts tied to SRM NetID eliminate anonymous scammers.
 
@@ -533,10 +541,31 @@ The sync architecture is designed for total component isolation:
   - User-specific Vercel preview deployments matching regex: `/^https:\/\/[a-zA-Z0-9_-]+-garv767s-projects\.vercel\.app$/i`
 - Generic wildcard `*.vercel.app` access is explicitly rejected.
 
-### 10.4 Multi-Service Transactional Email & Magic Link Architecture
-To avoid student confusion across the 3 shared services (Unfugly Webapp, Convoy Carpooling, Campus Marketplace):
+### 10.4 Multi-Service Auth, Permutations & Combinations (PnC), and Dual-Mode Passwords
+To ensure zero drop-off, total privacy separation, and seamless inter-service authentication:
 - All auth requests (`/api/v2/auth/register`, `/api/v2/auth/login`, `/api/v2/auth/resend-otp`, `/api/v2/auth/forgot-password`) accept a `service` parameter (`'webapp'`, `'convoy'`, `'marketplace'`) and optional client `redirect_to` override.
-- **Dynamic Email Redirect URL Resolution (`resolveRedirectUrl`)**:
+
+#### 10.4.1 Comprehensive Permutations & Combinations (PnC)
+1. **Convoy / Marketplace Direct Entry (New or Returning User)**:
+   - Primary login is **Email OTP** (`gr2383` $\to$ 6-digit code).
+   - If the student attempts to enter a password when they have not created one (e.g. they only used OTP previously or are a first-time user), the backend returns HTTP 200 with `{ code: "NO_PASSWORD_SET", requiresOtp: true }`.
+   - The UI gracefully switches to OTP mode with the note: *"Welcome! Since you haven't set an Unfugly password yet, please sign in with an Email OTP or Connect Student Portal."*
+2. **Webapp Direct Entry (New Student Batch 2030+)**:
+   - Enters SRM NetID + Student Portal Password.
+   - Backend performs sub-second ONNX relay verification, extracts verified profile (Name, RegNo, Gender, Batch), vaults SP password in AES-256-GCM, and auto-provisions Supabase identity. Redirects straight to Dashboard in <2 seconds.
+3. **Webapp Direct Entry (Senior Student Batch <= 2029)**:
+   - Enters SRM NetID + Student Portal Password.
+   - Backend verifies SP and optimistically tests the same password against Academia in the background (~70% of seniors use the same password).
+   - If Academia accepts it: Both portals are vaulted with 0 extra steps.
+   - If Academia rejects it (different passwords): The webapp enforces a **blocking modal** requiring the Academia password so that timetable and slot allotment data can be fetched before entering the dashboard.
+4. **Dual-Mode Password & Settings Autonomy**:
+   - **Unified Sync Mode (Default)**: Student Portal password is used to sync Unfugly password for 1-password convenience.
+   - **Separate Password Mode**: Students who do not want to use their SP password for third-party apps can click *"Opt for separate password"* in registration or settings.
+   - **Credential Management in Settings**:
+     - If credentials are valid and working, no redundant "update" prompt is shown.
+     - Provides an explicit **Delete / Disconnect** option for both Student Portal and Academia credentials, clearing them completely from the AES vault.
+
+#### 10.4.2 Dynamic Email Redirect URL Resolution (`resolveRedirectUrl`)
   - Direct client override: If `req.body.redirect_to` or `req.body.redirect_url` is passed, that exact target URL is preserved.
   - **Convoy**: Resolves to `process.env.CONVOY_URL || 'https://convoy.unfugly.app/login'`. When launched from native app wrappers, deep links (`convoy://auth/callback` or `convoy://login`) are fully supported.
   - **Campus Marketplace**: Resolves to `process.env.MARKETPLACE_URL || 'https://marketplace.unfugly.app/login'`.
@@ -685,11 +714,81 @@ To avoid student confusion across the 3 shared services (Unfugly Webapp, Convoy 
   - Desktop timetable always renders all 12 periods (including periods 11 and 12).
   - Mobile list view renders empty slots (such as `P6`, `P7`, `E`, `L21`, `L22`) with period name, time slot header, and muted border styling rather than omitting them (`null`).
   - `mobileDayIndex` initializes immediately to the active day order on mount via synchronous calendar cache lookup.
-- **Exam Seat Persistence & Scraper Reliability (`exams/page.tsx` & Backend)**:
-  - Student Portal session handshake explicitly primes `HRDSystem.jsp` to guarantee Tomcat session initialization and trigger automated backend seat allocation without requiring manual browser login.
-  - Added `X-Requested-With: XMLHttpRequest` and `Accept: text/html, */*; q=0.01` headers to `StudentExamTimeTable.jsp` with fallback to `studentExamTimeTableDetails.jsp`.
-  - When SRM flushes yesterday's seats from the portal table upon exam completion, backend and frontend merge incoming exam records with historical cached seats (`unfugly_cached_exam_seats` & `user_course_registrations`), ensuring previous seat numbers and halls are permanently preserved.
-  - Manual refresh on `/exams` triggers `POST /api/v2/sync/all` for real-time portal scraping.
+### 10.12 User Overrides, 1-Click Hall Ticket, Scoped Sync & UI Refinement
+- **1-Click Official Hall Ticket PDF Download (`GET /api/v2/sync/hall-ticket/download`)**:
+  - Eliminates portal redirect loops to `youLogin.jsp` by generating pristine A4 PDFs server-side via Playwright connected to Chrome (`executablePath: C:\Program Files\Google\Chrome\Application\chrome.exe`).
+  - Fetches official `StudentHallticketinner.jsp` with active student session (auto-renewing session if expired), re-writes relative image and stylesheet URLs to absolute SRM portal assets, and returns an immediate downloadable PDF file (`Content-Disposition: attachment; filename="HallTicket_{NETID}.pdf"`).
+- **Exam Countdown & Scheduled Papers Filter (`/exams`)**:
+  - Accurately counts scheduled papers by filtering out non-written / continuous evaluation entries (`dateSession !== '- -'`).
+  - Computes upcoming exam countdown in days against current date: "Today!", "Tomorrow", or "in X days".
+  - The imminent upcoming exam card is highlighted with glowing emerald/blue accent borders (`ring-2 ring-[#1E88E5]`), a subtle dark-mode gradient, and an "Upcoming Next" badge.
+- **Scoped Manual Refresh Architecture (`POST /api/v2/sync/all?scope={scope}`)**:
+  - Independent manual refresh buttons on each page only sync that specific page and its dependencies:
+    - `/dashboard`: `scope=all` (full multi-portal sync)
+    - `/exams`: `scope=exams` (Student Portal exam schedule & hall ticket)
+    - `/gpa`: `scope=gpa` (internal marks, grades, and cumulative credits)
+    - `/calendar`: `scope=calendar` (academic calendar and day order planner)
+- **Unified Academic Overrides Architecture (`user_academic_overrides`)**:
+  - Eliminates separate table sprawl. Custom user adjustments are permanently stored under a single record per user in `user_academic_overrides` with `override_type = 'user_overrides'`.
+  - `details_json` stores:
+    ```json
+    {
+      "cgpa": { "4": -3 },
+      "timetable_edits": { "DO1_P1": { "course_code": "CUSTOM", "room_no": "LH819" } },
+      "od_ml": { "2026-11-20": "OD" },
+      "exam_seats": { "21CSC302J_21/11/2026 FN": { "seatNo": "A-12", "hallNo": "TP401" } }
+    }
+    ```
+- **Unified SGPA & CGPA Section (`/gpa`)**:
+  - Combines "Previous Cumulative Record" and previous semesters into a single cohesive card.
+  - Cumulative CGPA and Total Credits in the header are uneditable, auto-calculated from previous semesters.
+  - Skips empty future semesters (1 to 8); renders only completed semesters.
+  - Allows students to adjust credits per semester (e.g. for courses excluded from CGPA), persisting delta overrides `{ cgpa: { [sem]: delta } }` to `user_academic_overrides`.
+  - Enforces 0 credits for non-CGPA courses (`21GNP301L`, `LEM`, `GNM`, `CYM`, `PDM`, `ART`, `COMMUNITY`, `YOGA`).
+  - Enables choosing `0` credit in the manual subject credit selector dropdown.
+  - Displays uploaded marks per subject card (`Uploaded: X / Y Marks`).
+- **Interactive Academic Calendar Architecture (`CalendarView.tsx`)**:
+  - Today indicator clearly highlights current date in both desktop 7-column grid and mobile mini-grid with vibrant green badges and glowing rings.
+  - Mobile list view automatically scrolls to today's date on mount, displaying today centered with 1-2 dates above and below visible.
+  - Responsive scroll listener folds the top month grid into a compact sticky accordion header upon scrolling, expanding upon tap.
+
+---
+
+## 11. Developer Tutorial & Setup Guide
+
+### 11.1 Local Development Workflow
+To run the full Unfugly ecosystem locally on your development workstation:
+
+1. **Backend Server (`unfugly-backend`)**:
+   ```bash
+   cd unfugly-backend
+   npm install
+   # Ensure .env contains SUPABASE_URL, SUPABASE_KEY, CREDENTIAL_ENCRYPTION_KEY, JWT_SECRET, PORT=3000
+   node server.js
+   ```
+   *Health Check*: `http://localhost:3000/api/v2/health` -> `{ "status": "healthy" }`.
+
+2. **Webapp Client (`webapp`)**:
+   ```bash
+   cd webapp
+   npm install
+   # Ensure .env.local contains NEXT_PUBLIC_API_URL=http://localhost:3000
+   npm run dev -- -p 3001
+   ```
+   *Access*: Open `http://localhost:3001` in your browser.
+
+### 11.2 End-to-End Authentication & Scraper Flow
+1. **Student Login**: Client calls `POST /api/v2/auth/login-sp` with `netId` and Student Portal password.
+2. **Backend Auth**:
+   - Backend solves portal captcha via ONNX model in `utils/captchaSolver.js`.
+   - Handshakes with `https://sp.srmist.edu.in`.
+   - Encrypts password using AES-256-GCM and stores in `profiles.encrypted_sp_password`.
+   - Generates and returns student JWT token.
+3. **Session Auto-Renewal**:
+   - When any scraper hits `youLogin.jsp` or 302 redirect, it retrieves `encrypted_sp_password`, re-authenticates silently, and completes the request seamlessly.
+4. **Offline & Scoped Sync**:
+   - Students can manually refresh on any page. Backend executes scoped scrapers (`scope=exams`, `scope=gpa`, `scope=calendar`, `scope=all`) avoiding unnecessary portal load.
+
 
 
 

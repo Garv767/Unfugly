@@ -56,8 +56,30 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
   const [minimapOpen, setMinimapOpen] = useState(false);
   const [semesterDropdownOpen, setSemesterDropdownOpen] = useState(false);
   const [months, setMonths] = useState<string[]>([]);
+  const [monthGridCollapsed, setMonthGridCollapsed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const now = new Date();
+  const todayDateStr = String(now.getDate());
+  const nowShort = MONTH_NAMES[now.getMonth()];
+  const nowYr = now.getFullYear().toString().slice(-2);
+  const isCurrentMonth = Boolean(selectedMonth && selectedMonth.toLowerCase().includes(nowShort) && selectedMonth.toLowerCase().includes(nowYr));
+
+  const handleRefreshCalendar = async () => {
+    try {
+      setRefreshing(true);
+      await authFetch(`${API_URL}/api/v2/sync/all?scope=calendar`, { method: 'POST' });
+      const res = await authFetch(`${API_URL}/api/v2/calendar?semester=${selectedSemester}`);
+      const data = await res.json();
+      const calendarJson = data.calendarJson || data.calendar_json || data;
+      setSemesterDataCache(prev => ({ ...prev, [selectedSemester]: calendarJson }));
+    } catch (_) {}
+    finally {
+      setRefreshing(false);
+    }
+  };
 
   // 1. Initial Load: Fetch active calendar and all available semesters dynamically from backend
   useEffect(() => {
@@ -173,7 +195,26 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [selectedMonth]);
+    // Auto-scroll to Today's date on mobile so today is visible with 1-2 dates above & below
+    if (isCurrentMonth) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(`evt-${todayDateStr}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [selectedMonth, isCurrentMonth, todayDateStr]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const scrollTop = e.currentTarget.scrollTop;
+    if (scrollTop > 80 && !monthGridCollapsed) {
+      setMonthGridCollapsed(true);
+    } else if (scrollTop <= 15 && monthGridCollapsed) {
+      setMonthGridCollapsed(false);
+    }
+  };
 
   const calendarData = semesterDataCache[selectedSemester];
   const currentSemesterIndex = semesters.indexOf(selectedSemester);
@@ -227,17 +268,38 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
   return (
     <>
       {/* Mobile Toggle Button */}
-      <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#333] w-full">
+      <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#333] w-full bg-[#181818]">
         <div>
           <h1 className="m-0 text-[#1E88E5] text-xl font-bold">{selectedMonth}</h1>
           <span className="text-[11px] text-gray-400">{formatSemesterLabel(selectedSemester)}</span>
         </div>
-        <button
-          className="bg-[#1E88E5] text-white border-none px-4 py-2 rounded-md font-bold cursor-pointer text-sm"
-          onClick={() => setMinimapOpen(!minimapOpen)}
-        >
-          {minimapOpen ? 'Close' : 'Months'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleRefreshCalendar}
+            disabled={refreshing}
+            className="p-2 text-gray-400 hover:text-white rounded-lg bg-[#2a2a2a] border border-[#444] transition-colors cursor-pointer"
+            title="Refresh academic calendar"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+            >
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+          </button>
+          <button
+            className="bg-[#1E88E5] text-white border-none px-4 py-2 rounded-md font-bold cursor-pointer text-sm"
+            onClick={() => setMinimapOpen(!minimapOpen)}
+          >
+            {minimapOpen ? 'Close' : 'Months'}
+          </button>
+        </div>
       </div>
 
       {/* Minimap (Months List + Pagination) - Desktop Sidebar */}
@@ -336,6 +398,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
         ref={scrollContainerRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
+        onScroll={handleScroll}
         className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#121212] lg:rounded-2xl h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar flex flex-col"
       >
         {loading ? (
@@ -362,7 +425,33 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                 <span className="text-xs bg-[#222] border border-[#444] text-gray-300 px-2 py-1 rounded-md font-semibold">
                   {formatSemesterLabel(selectedSemester)}
                 </span>
+                {isCurrentMonth && (
+                  <span className="text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Today: {todayDateStr} {nowShort.toUpperCase()}
+                  </span>
+                )}
               </div>
+              <button
+                onClick={handleRefreshCalendar}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                title="Refresh academic calendar"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+                >
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                <span>{refreshing ? 'Refreshing...' : 'Refresh Calendar'}</span>
+              </button>
             </div>
 
             {/* Desktop Grid View */}
@@ -390,20 +479,30 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
 
                 const dayInfo = calendarData[selectedMonth][dateStr];
                 const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
-                const borderColor = isHoliday ? '#d32f2f' : '#444';
-                const bg = isHoliday ? 'rgba(211, 47, 47, 0.1)' : '#1e1e1e';
+                const isToday = isCurrentMonth && dateStr === todayDateStr;
+                const borderColor = isToday ? '#10b981' : (isHoliday ? '#d32f2f' : '#444');
+                const bg = isToday ? 'rgba(16, 185, 129, 0.12)' : (isHoliday ? 'rgba(211, 47, 47, 0.1)' : '#1e1e1e');
 
                 return (
                   <div
                     key={dateStr}
-                    className="flex flex-col min-h-[100px] rounded-lg p-2.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+                    className={`flex flex-col min-h-[100px] rounded-lg p-2.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(0,0,0,0.5)] ${
+                      isToday ? 'ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.25)]' : ''
+                    }`}
                     style={{ backgroundColor: bg, border: `1px solid ${borderColor}` }}
                   >
                     <div className="flex justify-between items-start mb-2">
-                      <span className={`text-2xl font-bold ${isHoliday ? 'text-[#ef5350]' : 'text-white'}`}>
-                        {dateStr}
-                      </span>
-                      <span className={`w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-xs font-bold text-white ${isHoliday ? 'bg-[#d32f2f]' : 'bg-[#1E88E5]'}`}>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-2xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
+                          {dateStr}
+                        </span>
+                        {isToday && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500 text-black uppercase tracking-wider">
+                            TODAY
+                          </span>
+                        )}
+                      </div>
+                      <span className={`w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-xs font-bold text-white ${isHoliday ? 'bg-[#d32f2f]' : (isToday ? 'bg-emerald-600' : 'bg-[#1E88E5]')}`}>
                         {dayInfo.dayOrder}
                       </span>
                     </div>
@@ -415,75 +514,147 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
               })}
             </div>
 
-            {/* Mobile Mini-Grid View */}
+            {/* Mobile View with Accordion-Folding Month Grid */}
             <div className="md:hidden flex flex-col w-full">
-              <div className="grid grid-cols-7 gap-1 w-full mb-6">
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                  <div key={i} className="text-center font-bold text-xs text-[#aaa] pb-2">
-                    {d}
-                  </div>
-                ))}
+              {/* Accordion header folding on scroll */}
+              <div
+                onClick={() => setMonthGridCollapsed(!monthGridCollapsed)}
+                className="flex items-center justify-between p-3 rounded-xl bg-[#1e1e1e] border border-[#333] cursor-pointer hover:bg-[#252525] transition-colors mb-3 sticky top-0 z-20 backdrop-blur-md shadow-md select-none"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-white">{selectedMonth} Calendar Grid</span>
+                  {isCurrentMonth && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      Today: {todayDateStr}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 text-xs text-gray-400 font-medium">
+                  <span>{monthGridCollapsed ? 'Expand Grid' : 'Fold'}</span>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className={`transition-transform duration-200 ${monthGridCollapsed ? '' : 'rotate-180'}`}
+                  >
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+              </div>
 
-                {(() => {
-                  let startDayIndex = 0;
-                  if (calendarData[selectedMonth]['1'] && calendarData[selectedMonth]['1'].day) {
-                    startDayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(calendarData[selectedMonth]['1'].day);
-                    if (startDayIndex === -1) startDayIndex = 0;
-                  }
-                  return Array.from({ length: startDayIndex }).map((_, i) => (
-                    <div key={`empty-mob-${i}`} className=""></div>
-                  ));
-                })()}
+              {!monthGridCollapsed && (
+                <div className="grid grid-cols-7 gap-1 w-full mb-5 p-2 rounded-xl bg-[#181818] border border-[#2a2a2a] transition-all">
+                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+                    <div key={i} className="text-center font-bold text-xs text-[#aaa] pb-1">
+                      {d}
+                    </div>
+                  ))}
+
+                  {(() => {
+                    let startDayIndex = 0;
+                    if (calendarData[selectedMonth]['1'] && calendarData[selectedMonth]['1'].day) {
+                      startDayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(calendarData[selectedMonth]['1'].day);
+                      if (startDayIndex === -1) startDayIndex = 0;
+                    }
+                    return Array.from({ length: startDayIndex }).map((_, i) => (
+                      <div key={`empty-mob-${i}`} className=""></div>
+                    ));
+                  })()}
+
+                  {Array.from({ length: 31 }).map((_, i) => {
+                    const dateStr = (i + 1).toString();
+                    if (!calendarData[selectedMonth][dateStr]) return null;
+
+                    const dayInfo = calendarData[selectedMonth][dateStr];
+                    const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
+                    const hasEvent = dayInfo.event && dayInfo.event !== '-';
+                    const isToday = isCurrentMonth && dateStr === todayDateStr;
+
+                    return (
+                      <div
+                        key={`mob-${dateStr}`}
+                        className="flex flex-col items-center justify-center aspect-square p-0.5 cursor-pointer hover:scale-110 transition-transform"
+                        onClick={() => {
+                          document.getElementById(`evt-${dateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }}
+                      >
+                        <div className={`w-full h-full flex items-center justify-center rounded-full text-xs font-semibold relative ${
+                          isToday
+                            ? 'bg-emerald-500 text-black font-extrabold ring-2 ring-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.5)]'
+                            : (isHoliday ? 'text-[#ef5350] bg-red-900/20' : 'text-white')
+                        }`}>
+                          {dateStr}
+                          {hasEvent && !isToday && <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#1E88E5]"></div>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Event List with Today Auto-Scroll */}
+              <div className="flex flex-col space-y-3 pb-24">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-white font-bold text-sm">Schedule & Events</h3>
+                  {isCurrentMonth && (
+                    <button
+                      onClick={() => {
+                        document.getElementById(`evt-${todayDateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }}
+                      className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                    >
+                      Jump to Today
+                    </button>
+                  )}
+                </div>
 
                 {Array.from({ length: 31 }).map((_, i) => {
                   const dateStr = (i + 1).toString();
                   if (!calendarData[selectedMonth][dateStr]) return null;
-
                   const dayInfo = calendarData[selectedMonth][dateStr];
-                  const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
                   const hasEvent = dayInfo.event && dayInfo.event !== '-';
+                  const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
+                  const isToday = isCurrentMonth && dateStr === todayDateStr;
+
+                  // Never skip Today even if there is no special event!
+                  if (!hasEvent && !isHoliday && dayInfo.dayOrder === 'No Day Order' && !isToday) return null;
 
                   return (
                     <div
-                      key={`mob-${dateStr}`}
-                      className="flex flex-col items-center justify-center aspect-square p-1 cursor-pointer hover:scale-110 transition-transform"
-                      onClick={() => {
-                        document.getElementById(`evt-${dateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }}
+                      id={`evt-${dateStr}`}
+                      key={`evt-${dateStr}`}
+                      className={`flex items-start gap-4 p-3.5 rounded-xl border transition-all ${
+                        isToday
+                          ? 'border-2 border-emerald-500 bg-gradient-to-r from-[#1e1e1e] to-emerald-950/20 shadow-[0_0_20px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/40'
+                          : 'bg-[#1e1e1e] border-[#333]'
+                      }`}
                     >
-                      <div className={`w-full h-full flex items-center justify-center rounded-full text-sm font-semibold relative ${isHoliday ? 'text-[#ef5350] bg-red-900/20' : 'text-white'}`}>
-                        {dateStr}
-                        {hasEvent && <div className="absolute bottom-0 w-1 h-1 rounded-full bg-[#1E88E5]"></div>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Event List */}
-              <div className="flex flex-col space-y-3 pb-24">
-                <h3 className="text-white font-bold mb-2">Events & Holidays</h3>
-                {Array.from({ length: 31 }).map((_, i) => {
-                  const dateStr = (i + 1).toString();
-                  if (!calendarData[selectedMonth][dateStr]) return null;
-                  const dayInfo = calendarData[selectedMonth][dateStr];
-                  const hasEvent = dayInfo.event && dayInfo.event !== '-';
-                  const isHoliday = dayInfo.dayOrder === '-' || dayInfo.dayOrder?.toLowerCase() === 'holiday' || dayInfo.event?.toLowerCase().includes('holiday');
-
-                  if (!hasEvent && !isHoliday && dayInfo.dayOrder === 'No Day Order') return null;
-
-                  return (
-                    <div id={`evt-${dateStr}`} key={`evt-${dateStr}`} className="flex items-start gap-4 p-3 bg-[#1e1e1e] rounded-lg border border-[#333]">
-                      <div className="flex flex-col items-center min-w-[40px]">
-                        <span className="text-xs text-[#aaa]">{dayInfo.day}</span>
-                        <span className={`text-xl font-bold ${isHoliday ? 'text-[#ef5350]' : 'text-white'}`}>{dateStr}</span>
+                      <div className="flex flex-col items-center min-w-[42px]">
+                        <span className="text-[11px] text-[#aaa]">{dayInfo.day}</span>
+                        <span className={`text-xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
+                          {dateStr}
+                        </span>
                       </div>
                       <div className="flex flex-col flex-grow">
-                        <span className={`text-xs font-bold w-fit px-2 py-0.5 rounded-sm mb-1 ${isHoliday ? 'bg-[#d32f2f]/20 text-[#ef5350]' : 'bg-[#1E88E5]/20 text-[#1E88E5]'}`}>
-                          {dayInfo.dayOrder}
-                        </span>
-                        {hasEvent && (
-                          <span className="text-sm text-gray-300">{dayInfo.event}</span>
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className={`text-xs font-bold w-fit px-2 py-0.5 rounded-sm ${
+                            isHoliday ? 'bg-[#d32f2f]/20 text-[#ef5350]' : (isToday ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-[#1E88E5]/20 text-[#1E88E5]')
+                          }`}>
+                            {dayInfo.dayOrder}
+                          </span>
+                          {isToday && (
+                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500 text-black uppercase tracking-wider">
+                              TODAY
+                            </span>
+                          )}
+                        </div>
+                        {hasEvent ? (
+                          <span className="text-sm text-gray-200">{dayInfo.event}</span>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">Regular Academic Working Day</span>
                         )}
                       </div>
                     </div>

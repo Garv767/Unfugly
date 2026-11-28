@@ -24,8 +24,8 @@ export default function LoginPage() {
   // Tab State: 'login' | 'register'
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
 
-  // Login Method: 'password' | 'otp'
-  const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
+  // Login Method: 'sp' (Student Portal default) | 'password' | 'otp'
+  const [loginMethod, setLoginMethod] = useState<'sp' | 'password' | 'otp'>('sp');
 
   // Registration Step: 'form' | 'verify'
   const [registerStep, setRegisterStep] = useState<'form' | 'verify'>('form');
@@ -184,7 +184,61 @@ export default function LoginPage() {
   };
 
   // ─────────────────────────────────────────────────────────────
-  // 1. Password Login
+  // 1. Frictionless 1-Step Student Portal Login
+  // ─────────────────────────────────────────────────────────────
+  const handleSpLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+
+    try {
+      const email = cleanNetIdOrEmail(username);
+      const res = await fetch(`${API_URL}/api/v2/auth/login-sp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.isInvalidCredentials || (data.error && data.error.toLowerCase().includes('user id or password entered is invalid'))) {
+          throw new Error('Invalid login credentials: The NetID or Student Portal password entered is invalid.');
+        } else if (data.isAccountLocked || (data.error && data.error.toLowerCase().includes('locked'))) {
+          throw new Error(data.error || 'Your Student Portal account has been temporarily locked by SRMIST. Please try again later.');
+        } else {
+          throw new Error(data.error || 'Student Portal login failed. Please verify credentials or try again shortly.');
+        }
+      }
+
+      const token = data.token || data.unfuglyToken || data.session?.access_token;
+      const refresh = data.refreshToken || data.session?.refresh_token;
+      if (token) {
+        localStorage.setItem('unfugly_token', token);
+        setCurrentSessionToken(token);
+      }
+      if (refresh) {
+        localStorage.setItem('unfugly_refresh_token', refresh);
+      }
+
+      setActiveProfile(data.profile);
+
+      // Check if senior batch requires Academia password
+      if (data.requiresAcademiaPassword) {
+        setPortalStep('academia');
+        setShowPortalModal(true);
+      } else {
+        triggerMasterSyncAndRedirect(token);
+      }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // 2. Separate Unfugly Password Login
   // ─────────────────────────────────────────────────────────────
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,7 +255,13 @@ export default function LoginPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Login failed');
+      if (!res.ok) {
+        if (data.code === 'NO_PASSWORD_SET') {
+          setError(data.error || "No separate Unfugly password has been set for this account yet. Please sign in via Student Portal or Email OTP.");
+          return;
+        }
+        throw new Error(data.error || 'Login failed');
+      }
 
       const token = data.token || data.unfuglyToken || data.session?.access_token;
       const refresh = data.refreshToken || data.session?.refresh_token;
@@ -677,21 +737,21 @@ export default function LoginPage() {
           <div>
             {/* Login Method Sub-Toggle */}
             <div className="flex items-center justify-between mb-4 pb-2 border-b border-border/50 text-xs">
-              <span className="text-muted font-medium">Authentication Method:</span>
-              <div className="flex gap-2">
+              <span className="text-muted font-medium">Method:</span>
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   className={`px-2.5 py-1 rounded transition-colors ${
-                    loginMethod === 'password'
+                    loginMethod === 'sp'
                       ? 'bg-accent/20 text-accent font-semibold'
                       : 'text-muted hover:text-text'
                   }`}
                   onClick={() => {
-                    setLoginMethod('password');
+                    setLoginMethod('sp');
                     setError('');
                   }}
                 >
-                  Password
+                  Student Portal
                 </button>
                 <button
                   type="button"
@@ -707,10 +767,109 @@ export default function LoginPage() {
                 >
                   Email OTP
                 </button>
+                <button
+                  type="button"
+                  className={`px-2.5 py-1 rounded transition-colors ${
+                    loginMethod === 'password'
+                      ? 'bg-accent/20 text-accent font-semibold'
+                      : 'text-muted hover:text-text'
+                  }`}
+                  onClick={() => {
+                    setLoginMethod('password');
+                    setError('');
+                  }}
+                >
+                  Separate Pass
+                </button>
               </div>
             </div>
 
-            {/* PASSWORD LOGIN FORM */}
+            {/* 1-STEP STUDENT PORTAL LOGIN (DEFAULT) */}
+            {loginMethod === 'sp' && (
+              <form onSubmit={handleSpLogin} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">
+                    SRM NetID or Email
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      className="input-field w-full pl-9 text-sm"
+                      placeholder="e.g. ab1234 or ab1234@srmist.edu.in"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      required
+                      disabled={loading}
+                      autoComplete="username"
+                    />
+                    <Mail className="w-4 h-4 text-muted absolute left-3 top-3" />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
+                      Student Portal Password
+                    </label>
+                    <span className="text-[11px] text-accent font-medium">sp.srmist.edu.in</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      className="input-field w-full pl-9 pr-10 text-sm"
+                      placeholder="Enter Student Portal password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      disabled={loading}
+                      autoComplete="current-password"
+                    />
+                    <Lock className="w-4 h-4 text-muted absolute left-3 top-3" />
+                    <button
+                      type="button"
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted hover:text-text cursor-pointer"
+                      onClick={() => setShowPassword(!showPassword)}
+                      disabled={loading}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted/80 mt-1.5">
+                    ⚡ 1-Step Login: Validates via Student Portal & auto-syncs attendance, marks, and profile instantly.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn-primary w-full flex justify-center items-center h-10 text-sm font-semibold mt-5 cursor-pointer"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <>
+                      <span>Sign In with Student Portal</span>
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
+                </button>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('register');
+                      setError('');
+                    }}
+                    className="text-xs text-muted hover:text-accent transition-colors underline-offset-4 hover:underline"
+                  >
+                    Want a separate Unfugly password instead? Opt in here
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* SEPARATE PASSWORD LOGIN FORM */}
             {loginMethod === 'password' && (
               <form onSubmit={handlePasswordLogin} className="space-y-4">
                 <div>
@@ -1215,6 +1374,19 @@ export default function LoginPage() {
                   ) : (
                     'Verify & Save Academia Password'
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPortalModal(false);
+                    localStorage.removeItem('unfugly_token');
+                    localStorage.removeItem('unfugly_refresh_token');
+                    setCurrentSessionToken('');
+                  }}
+                  className="w-full py-2 text-xs text-muted hover:text-text transition-colors mt-2 text-center"
+                >
+                  Cancel & Sign Out
                 </button>
               </form>
             )}

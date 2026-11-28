@@ -1,8 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { ChevronLeft, BookOpen, Calendar, Clock, MapPin, Hash, Sparkles, RefreshCw } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { ChevronLeft, BookOpen, Calendar, Clock, MapPin, Hash, Sparkles, RefreshCw, Download, CalendarClock, Zap } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
@@ -24,6 +24,25 @@ interface ExamItem {
   seat_no?: string;
 }
 
+function parseExamDate(dateSessionStr?: string): Date | null {
+  if (!dateSessionStr || dateSessionStr === '- -' || dateSessionStr === '-') return null;
+  const clean = dateSessionStr.replace(/\b(FN|AN|FORENOON|AFTERNOON)\b/gi, '').trim();
+  const dmy = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dmy) {
+    return new Date(parseInt(dmy[3], 10), parseInt(dmy[2], 10) - 1, parseInt(dmy[1], 10));
+  }
+  const dMy = clean.match(/^(\d{1,2})[\/\-\s]+([A-Za-z]{3,})[\/\-\s]+(\d{4})/);
+  if (dMy) {
+    const months: Record<string, number> = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    const m = months[dMy[2].slice(0, 3).toLowerCase()];
+    if (m !== undefined) {
+      return new Date(parseInt(dMy[3], 10), m, parseInt(dMy[1], 10));
+    }
+  }
+  const d = new Date(clean);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 export default function ExamsPage() {
   const router = useRouter();
   const [exams, setExams] = useState<ExamItem[]>([]);
@@ -41,6 +60,66 @@ export default function ExamsPage() {
   const [netId, setNetId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  const scheduledExams = useMemo(() => {
+    return exams.filter(e => {
+      const ds = (e.dateSession || e.date_session || '').trim();
+      return ds && ds !== '- -' && ds !== '-';
+    });
+  }, [exams]);
+
+  const nextExamInfo = useMemo(() => {
+    if (!scheduledExams.length) return null;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const upcomingWithDates = scheduledExams
+      .map(e => ({ exam: e, parsedDate: parseExamDate(e.dateSession || e.date_session) }))
+      .filter((item): item is { exam: ExamItem; parsedDate: Date } => item.parsedDate !== null && item.parsedDate >= today)
+      .sort((a, b) => a.parsedDate.getTime() - b.parsedDate.getTime());
+
+    if (!upcomingWithDates.length) return null;
+
+    const next = upcomingWithDates[0];
+    const diffDays = Math.ceil((next.parsedDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    let text = '';
+    if (diffDays === 0) text = 'Today!';
+    else if (diffDays === 1) text = 'Tomorrow';
+    else text = `in ${diffDays} days`;
+
+    return {
+      nextExam: next.exam,
+      diffDays,
+      text,
+      targetDate: next.parsedDate
+    };
+  }, [scheduledExams]);
+
+  const handleDownloadHallTicket = async () => {
+    try {
+      setDownloadingPdf(true);
+      const res = await authFetch(`${API_URL}/api/v2/sync/hall-ticket/download`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        alert(errJson.error || 'Failed to download official hall ticket PDF');
+        return;
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `HallTicket_${(netId || 'student').toUpperCase()}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err: any) {
+      alert(err.message || 'Error downloading hall ticket');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const mergeExamsWithSavedSeats = (incoming: ExamItem[]) => {
     try {
@@ -117,9 +196,9 @@ export default function ExamsPage() {
       setRefreshing(true);
       let data: any = null;
       if (isManualRefresh) {
-        // Trigger fresh parallel sync across Student Portal to get latest seat allocations
+        // Scoped sync: Only scrape and refresh exams & hall ticket from Student Portal
         try {
-          const syncRes = await authFetch(`${API_URL}/api/v2/sync/all`, { method: 'POST' });
+          const syncRes = await authFetch(`${API_URL}/api/v2/sync/all?scope=exams`, { method: 'POST' });
           if (syncRes.ok) {
             data = await syncRes.json();
           }
@@ -226,30 +305,46 @@ export default function ExamsPage() {
                 </p>
               </div>
             </div>
-            {hallTicket?.isIssued && (
-              <a
-                href={hallTicket.downloadUrl || 'https://sp.srmist.edu.in/srmiststudentportal/students/report/StudentHallticketinner.jsp'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs transition-colors flex items-center gap-2 shrink-0 cursor-pointer shadow-lg"
+            {hallTicket?.isIssued ? (
+              <button
+                onClick={handleDownloadHallTicket}
+                disabled={downloadingPdf}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold rounded-lg text-xs transition-colors flex items-center gap-2 shrink-0 cursor-pointer shadow-lg"
               >
-                <span>Download Hall Ticket</span>
-              </a>
+                <Download className={`w-4 h-4 ${downloadingPdf ? 'animate-bounce' : ''}`} />
+                <span>{downloadingPdf ? 'Generating PDF...' : 'Download Official PDF (1-Click)'}</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleDownloadHallTicket}
+                disabled={downloadingPdf}
+                className="px-3 py-1.5 bg-[#2a2a2a] hover:bg-[#333] border border-[#444] text-gray-300 hover:text-white rounded-lg text-xs transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                title="Check & Download official PDF if available on portal"
+              >
+                <Download className="w-3.5 h-3.5 text-gray-400" />
+                <span>Check & Download PDF</span>
+              </button>
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-white tracking-tight">University Examinations</h2>
               <p className="text-xs text-gray-400 mt-0.5">
                 Official schedule published by Controller of Examinations (SRMIST)
               </p>
             </div>
-            {exams.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {nextExamInfo && (
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+                  <CalendarClock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Next exam: {nextExamInfo.text}</span>
+                </span>
+              )}
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30">
-                {exams.length} Papers Scheduled
+                {scheduledExams.length} {scheduledExams.length === 1 ? 'Paper' : 'Papers'} Scheduled
               </span>
-            )}
+            </div>
           </div>
 
           {loading ? (
@@ -271,18 +366,31 @@ export default function ExamsPage() {
                 const isFullyInternal = dateSession === '- -' || dateSession === '-' || !dateSession ||
                   code.toUpperCase().endsWith('P') || code.toUpperCase().endsWith('L') || code.toUpperCase().includes('LEM') || code.toUpperCase().includes('GNM') || title.toUpperCase().includes('ART');
 
+                const isNextUpcoming = !isFullyInternal && nextExamInfo?.nextExam &&
+                  ((code === (nextExamInfo.nextExam.courseCode || nextExamInfo.nextExam.course_code)) &&
+                   (dateSession === (nextExamInfo.nextExam.dateSession || nextExamInfo.nextExam.date_session)));
+
                 return (
                   <div
                     key={idx}
-                    className="bg-[#1e1e1e] border border-[#333] hover:border-[#444] rounded-xl p-5 shadow-lg transition-all duration-200 relative overflow-hidden"
+                    className={`rounded-xl p-5 shadow-lg transition-all duration-200 relative overflow-hidden ${
+                      isNextUpcoming
+                        ? 'bg-gradient-to-br from-[#1e2535] to-[#1e1e1e] border-2 border-[#1E88E5] ring-2 ring-[#1E88E5]/30 shadow-[0_0_25px_rgba(30,136,229,0.2)]'
+                        : 'bg-[#1e1e1e] border border-[#333] hover:border-[#444]'
+                    }`}
                   >
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2d2d2d] pb-3 mb-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-[#64B5F6] font-mono">{code}</span>
                           {sem && (
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#2a2a2a] text-gray-300 border border-[#3a3a3a]">
                               Sem {sem}
+                            </span>
+                          )}
+                          {isNextUpcoming && (
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#1E88E5] text-white flex items-center gap-1 shadow-sm">
+                              <Zap className="w-3 h-3 fill-white" /> Next Exam ({nextExamInfo.text})
                             </span>
                           )}
                           {isFullyInternal && (

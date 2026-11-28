@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut } from 'lucide-react';
+import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut, ShieldCheck, KeyRound, Trash2 } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
@@ -23,6 +23,11 @@ export default function ProfilePage() {
     }
   });
   const [netId, setNetId] = useState<string>('');
+  const [authProfile, setAuthProfile] = useState<any>(null);
+  const [showPassModal, setShowPassModal] = useState(false);
+  const [newPass, setNewPass] = useState('');
+  const [passStatus, setPassStatus] = useState('');
+  const [portalMsg, setPortalMsg] = useState('');
 
   useEffect(() => {
     // 1. Instant load from localStorage
@@ -45,7 +50,7 @@ export default function ProfilePage() {
       } catch (e) {}
     }
 
-    // 2. Fetch fresh user data
+    // 2. Fetch fresh user data & auth status
     authFetch(`${API_URL}/api/v2/user/data`)
       .then(res => res.json())
       .then(d => {
@@ -56,6 +61,15 @@ export default function ProfilePage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+
+    authFetch(`${API_URL}/api/v2/auth/me`)
+      .then(res => res.json())
+      .then(d => {
+        if (d.profile) {
+          setAuthProfile(d.profile);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const getDayOrderForDate = (date: Date, calData: any) => {
@@ -73,6 +87,60 @@ export default function ProfilePage() {
   const dayOrder = (rawDayOrder && rawDayOrder !== '-' && rawDayOrder !== 'N/A' && rawDayOrder !== 'NA')
     ? (String(rawDayOrder).toLowerCase().startsWith('day') ? rawDayOrder : `Day ${rawDayOrder}`)
     : 'Weekend';
+
+  const handleDisconnect = async (portal: 'sp' | 'academia') => {
+    if (!window.confirm(`Are you sure you want to delete and disconnect your ${portal === 'sp' ? 'Student Portal' : 'Academia'} credentials from the vault?`)) {
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_URL}/api/v2/auth/disconnect-portal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portal })
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setPortalMsg(d.message || 'Credentials deleted from vault');
+        setAuthProfile((prev: any) => ({
+          ...prev,
+          [portal === 'sp' ? 'hasSpConnected' : 'hasAcademiaConnected']: false,
+          [portal === 'sp' ? 'has_sp_connected' : 'has_academia_connected']: false
+        }));
+      } else {
+        setPortalMsg(d.error || 'Failed to disconnect');
+      }
+    } catch {
+      setPortalMsg('Failed to disconnect portal');
+    }
+  };
+
+  const handleSetSeparatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPass.length < 6) {
+      setPassStatus('Password must be at least 6 characters');
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_URL}/api/v2/auth/set-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPass })
+      });
+      const d = await res.json();
+      if (res.ok) {
+        setPassStatus('Separate password saved successfully!');
+        setTimeout(() => {
+          setShowPassModal(false);
+          setPassStatus('');
+          setNewPass('');
+        }, 1200);
+      } else {
+        setPassStatus(d.error || 'Failed to save password');
+      }
+    } catch {
+      setPassStatus('Failed to update password');
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -192,6 +260,69 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* Security & Credentials Vault Section */}
+          <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#333]">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-[#1E88E5]" />
+                <h3 className="text-base font-bold text-white">Security & Portal Vault</h3>
+              </div>
+              <button
+                onClick={() => setShowPassModal(true)}
+                className="text-xs text-[#1E88E5] hover:underline flex items-center gap-1 font-medium cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Opt for Separate Password</span>
+              </button>
+            </div>
+
+            {portalMsg && (
+              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-lg">
+                {portalMsg}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#2a2a2a] border border-[#3a3a3a] flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-white">Student Portal</div>
+                  <div className="text-gray-400 text-[11px]">
+                    {authProfile?.hasSpConnected || authProfile?.has_sp_connected ? 'Connected (AES-256 Vaulted)' : 'Not Connected'}
+                  </div>
+                </div>
+                {(authProfile?.hasSpConnected || authProfile?.has_sp_connected) && (
+                  <button
+                    onClick={() => handleDisconnect('sp')}
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    title="Delete & Disconnect SP Credentials"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {(authProfile?.hasAcademiaAccess || authProfile?.has_academia_access) && (
+                <div className="p-3 rounded-xl bg-[#2a2a2a] border border-[#3a3a3a] flex items-center justify-between">
+                  <div>
+                    <div className="font-semibold text-white">Academia Portal</div>
+                    <div className="text-gray-400 text-[11px]">
+                      {authProfile?.hasAcademiaConnected || authProfile?.has_academia_connected ? 'Connected (AES-256 Vaulted)' : 'Not Connected'}
+                    </div>
+                  </div>
+                  {(authProfile?.hasAcademiaConnected || authProfile?.has_academia_connected) && (
+                    <button
+                      onClick={() => handleDisconnect('academia')}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      title="Delete & Disconnect Academia Credentials"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
         {/* Account Actions */}
         <div className="pt-2 flex flex-col sm:flex-row gap-3">
           <button
@@ -217,6 +348,58 @@ export default function ProfilePage() {
           </button>
         </div>
       </main>
+
+      {/* Separate Password Modal */}
+      {showPassModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-6 w-full max-w-sm shadow-2xl relative space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#333]">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#1E88E5]" />
+                <span>Separate Unfugly Password</span>
+              </h3>
+              <button
+                onClick={() => {
+                  setShowPassModal(false);
+                  setPassStatus('');
+                  setNewPass('');
+                }}
+                className="text-gray-400 hover:text-white text-sm"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-gray-400">
+              Set a dedicated password for Convoy & Marketplace, decoupled from your SRM Student Portal password.
+            </p>
+            {passStatus && (
+              <p className="text-xs text-amber-400 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">
+                {passStatus}
+              </p>
+            )}
+            <form onSubmit={handleSetSeparatePassword} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">New Password</label>
+                <input
+                  type="password"
+                  className="w-full bg-[#121212] border border-[#444] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#1E88E5]"
+                  placeholder="At least 6 characters"
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  required
+                  minLength={6}
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-[#1E88E5] hover:bg-[#1976D2] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Save Separate Password
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       <BottomNav />
       </div>
