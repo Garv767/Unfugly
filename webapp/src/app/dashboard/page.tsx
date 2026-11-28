@@ -52,7 +52,15 @@ export default function Dashboard() {
   const [cookieLoading, setCookieLoading] = useState(false);
   const [progressMsg, setProgressMsg] = useState('Initializing...');
   const [data, setData] = useState<any>(null);
-  const [calendarData, setCalendarData] = useState<any>(null);
+  const [calendarData, setCalendarData] = useState<any>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const stored = localStorage.getItem('unfuglyData_calendar');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
   const [timetableViewState, setTimetableViewState] = useState<'show' | 'hide'>('show');
   const [hoveredCardIndex, setHoveredCardIndex] = useState<number | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -148,7 +156,15 @@ export default function Dashboard() {
     const calendarParams = `?semester=${encodeURIComponent(currentSemester)}`;
     authFetch(`${API_URL}/api/v2/calendar${calendarParams}`)
       .then(res => res.ok ? res.json() : null)
-      .then(calData => { if (calData && !calData.error) setCalendarData(calData.calendarJson || calData.calendar_json || calData); })
+      .then(calData => {
+        if (calData && !calData.error) {
+          const parsed = calData.calendarJson || calData.calendar_json || calData;
+          setCalendarData(parsed);
+          try {
+            localStorage.setItem('unfuglyData_calendar', JSON.stringify(parsed));
+          } catch {}
+        }
+      })
       .catch(() => {});
 
     return () => {

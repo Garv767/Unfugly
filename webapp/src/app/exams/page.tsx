@@ -29,10 +29,61 @@ export default function ExamsPage() {
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [hallTicket, setHallTicket] = useState<any>(null);
   const [profileData, setProfileData] = useState<any>(null);
-  const [calendarData, setCalendarData] = useState<any>(null);
+  const [calendarData, setCalendarData] = useState<any>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const stored = localStorage.getItem('unfuglyData_calendar');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
   const [netId, setNetId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const mergeExamsWithSavedSeats = (incoming: ExamItem[]) => {
+    try {
+      const savedSeatsRaw = localStorage.getItem('unfugly_cached_exam_seats');
+      const savedSeats: Record<string, { hallNo?: string; seatNo?: string }> = savedSeatsRaw ? JSON.parse(savedSeatsRaw) : {};
+      
+      // Update savedSeats with any valid seats present in incoming
+      incoming.forEach(ex => {
+        const code = (ex.courseCode || ex.course_code || '').trim().toUpperCase();
+        const date = (ex.dateSession || ex.date_session || '').trim();
+        const key = `${code}_${date}`;
+        const seat = (ex.seatNo || ex.seat_no || '').trim();
+        const hall = (ex.hallNo || ex.hall_no || '').trim();
+        if (seat && seat !== 'TBA' && seat !== '-') {
+          savedSeats[key] = { seatNo: seat, hallNo: hall };
+        }
+      });
+      localStorage.setItem('unfugly_cached_exam_seats', JSON.stringify(savedSeats));
+
+      // Enrich incoming exams from savedSeats
+      return incoming.map(ex => {
+        const code = (ex.courseCode || ex.course_code || '').trim().toUpperCase();
+        const date = (ex.dateSession || ex.date_session || '').trim();
+        const key = `${code}_${date}`;
+        const saved = savedSeats[key];
+        const curSeat = (ex.seatNo || ex.seat_no || '').trim();
+        const curHall = (ex.hallNo || ex.hall_no || '').trim();
+
+        const effectiveSeat = (curSeat && curSeat !== 'TBA' && curSeat !== '-') ? curSeat : (saved?.seatNo || curSeat || 'TBA');
+        const effectiveHall = (curHall && curHall !== 'TBA' && curHall !== '-') ? curHall : (saved?.hallNo || curHall || 'TBA');
+
+        return {
+          ...ex,
+          seatNo: effectiveSeat,
+          seat_no: effectiveSeat,
+          hallNo: effectiveHall,
+          hall_no: effectiveHall,
+        };
+      });
+    } catch {
+      return incoming;
+    }
+  };
 
   const loadExamsFromCache = () => {
     const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
@@ -43,7 +94,7 @@ export default function ExamsPage() {
           const parsed = JSON.parse(cachedStr);
           const list = parsed?.examTimetable || parsed?.exam_timetable || [];
           if (Array.isArray(list) && list.length > 0) {
-            setExams(list);
+            setExams(mergeExamsWithSavedSeats(list));
             setLoading(false);
           }
           if (parsed?.profileData) setProfileData(parsed.profileData);
@@ -61,17 +112,46 @@ export default function ExamsPage() {
     }
   };
 
-  const fetchFreshExams = async () => {
+  const fetchFreshExams = async (isManualRefresh = false) => {
     try {
       setRefreshing(true);
-      const res = await authFetch(`${API_URL}/api/v2/user/data`);
-      const data = await res.json();
-      if (data.success) {
+      let data: any = null;
+      if (isManualRefresh) {
+        // Trigger fresh parallel sync across Student Portal to get latest seat allocations
+        try {
+          const syncRes = await authFetch(`${API_URL}/api/v2/sync/all`, { method: 'POST' });
+          if (syncRes.ok) {
+            data = await syncRes.json();
+          }
+        } catch (_) {}
+      }
+
+      if (!data) {
+        const res = await authFetch(`${API_URL}/api/v2/user/data`);
+        data = await res.json();
+      }
+
+      if (data && (data.success || data.attendanceData || data.examTimetable)) {
         const list = data.examTimetable || data.exam_timetable || [];
-        setExams(list);
+        const merged = mergeExamsWithSavedSeats(list);
+        setExams(merged);
         if (data.profileData) setProfileData(data.profileData);
         if (data.hallTicket || data.hall_ticket) setHallTicket(data.hallTicket || data.hall_ticket);
         if (data.netId) setNetId(data.netId);
+
+        // Update local student cache with merged exams
+        const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+        if (netIdKey) {
+          try {
+            const cachedStr = localStorage.getItem(netIdKey);
+            if (cachedStr) {
+              const parsed = JSON.parse(cachedStr);
+              parsed.examTimetable = merged;
+              parsed.exam_timetable = merged;
+              localStorage.setItem(netIdKey, JSON.stringify(parsed));
+            }
+          } catch (_) {}
+        }
       }
     } catch (e) {
     } finally {
@@ -82,7 +162,7 @@ export default function ExamsPage() {
 
   useEffect(() => {
     loadExamsFromCache();
-    fetchFreshExams();
+    fetchFreshExams(false);
   }, []);
 
   return (
@@ -109,7 +189,7 @@ export default function ExamsPage() {
             <BookOpen className="w-4 h-4 text-[#1E88E5]" /> Exam Timetable
           </h1>
           <button
-            onClick={fetchFreshExams}
+            onClick={() => fetchFreshExams(true)}
             disabled={refreshing}
             className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#2a2a2a] transition-colors cursor-pointer"
             title="Refresh exams"

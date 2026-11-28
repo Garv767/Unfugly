@@ -665,6 +665,33 @@ To avoid student confusion across the 3 shared services (Unfugly Webapp, Convoy 
 - **Universal camelCase Payload Standard**:
   - Standardized pure `camelCase` across API outputs (`attendanceData`, `marksData`, `examTimetable`, `timetableJson`, `gpaRecord`, `hallTicket`) while maintaining backward-compatible table persistence.
 
+### 10.11 Mobile-First Refinement, Synchronous Calendar Caching & Exam Seat Persistence
+- **Mobile-First Priority & UX Optimization**:
+  - All views prioritize mobile touch ergonomics, responsive widths, and seamless tab transitions first, with secondary optimization for laptop/desktop viewports.
+- **Synchronous Day Order & Calendar Caching**:
+  - Calendar planner data (`unfuglyData_calendar`) is synchronously read from `localStorage` inside initial `useState` initializers across `dashboard`, `profile`, `gpa`, `exams`, `DesktopSidebar`, and `TimetableView`.
+  - Eliminates initial-load delay, visual flashing of "Weekend", and unwanted jumps from "Day 1" to the active day order.
+  - Sidebar and header formatting standardized to strictly numeric:
+    - `Semester: 5`
+    - `Day Order: 5` (highlighted in emerald green `text-emerald-400 font-bold`, or `Weekend` in neutral gray if non-instructional).
+- **Desktop Sidebar Direct Vertical Navigation (`DesktopSidebar.tsx`)**:
+  - Removed the bottom hamburger icon button and popup menu.
+  - Positioned navigation options directly in the open vertical space below the profile avatar: Dashboard, Profile, SGPA & CGPA, Exam Timetable, Academic Calendar, Feedback, and Logout.
+- **Mobile Profile Avatar Menu Redesign (`BottomNav.tsx`)**:
+  - Clicking the mobile avatar opens a glassmorphic pill popover (`bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl`).
+  - Removed redundant options (`Calendar`, `Feedback`) that already exist directly in the bottom nav pill.
+  - Retains only non-redundant student destinations: Profile (`/profile`), SGPA & CGPA (`/gpa`), Exam Timetable (`/exams`), and Logout, styled with matching circular icon badges and typography.
+- **Timetable Empty Slot Rendering & Period Expansion (`TimetableView.tsx`)**:
+  - Desktop timetable always renders all 12 periods (including periods 11 and 12).
+  - Mobile list view renders empty slots (such as `P6`, `P7`, `E`, `L21`, `L22`) with period name, time slot header, and muted border styling rather than omitting them (`null`).
+  - `mobileDayIndex` initializes immediately to the active day order on mount via synchronous calendar cache lookup.
+- **Exam Seat Persistence & Scraper Reliability (`exams/page.tsx` & Backend)**:
+  - Student Portal session handshake explicitly primes `HRDSystem.jsp` to guarantee Tomcat session initialization and trigger automated backend seat allocation without requiring manual browser login.
+  - Added `X-Requested-With: XMLHttpRequest` and `Accept: text/html, */*; q=0.01` headers to `StudentExamTimeTable.jsp` with fallback to `studentExamTimeTableDetails.jsp`.
+  - When SRM flushes yesterday's seats from the portal table upon exam completion, backend and frontend merge incoming exam records with historical cached seats (`unfugly_cached_exam_seats` & `user_course_registrations`), ensuring previous seat numbers and halls are permanently preserved.
+  - Manual refresh on `/exams` triggers `POST /api/v2/sync/all` for real-time portal scraping.
+
+
 
 
 

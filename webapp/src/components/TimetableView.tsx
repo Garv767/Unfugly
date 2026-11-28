@@ -140,7 +140,19 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
   }, []); // mount-only
 
   const [parsedData, setParsedData] = useState<any>(null);
-  const [mobileDayIndex, setMobileDayIndex] = useState<number>(0);
+  const [mobileDayIndex, setMobileDayIndex] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const cal = calendarData || (localStorage.getItem('unfuglyData_calendar') ? JSON.parse(localStorage.getItem('unfuglyData_calendar')!) : null);
+      if (cal) {
+        const doVal = getDayOrderForDate(new Date(), cal);
+        if (doVal && !isNaN(parseInt(doVal))) {
+          return Math.max(0, parseInt(doVal) - 1);
+        }
+      }
+    } catch {}
+    return 0;
+  });
   const [portalNode, setPortalNode] = useState<HTMLElement | null>(null);
   const [touchStartXY, setTouchStartXY] = useState<{x: number, y: number} | null>(null);
   const hasAutoFocusedRef = useRef(false);
@@ -411,7 +423,6 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
         <thead>
           <tr>
             {parsedData.headers.map((headerText: string, index: number) => {
-              if (!hasExtraSlots && index >= parsedData.headers.length - 2) return null;
               return (
                 <th key={index} style={{
                   padding: '8px 5px',
@@ -446,8 +457,6 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                    {day?.dayName || `Day ${dIndex + 1}`}
                  </td>
                  {(day?.slots || []).map((slot: any, sIndex: number) => {
-                    if (!hasExtraSlots && sIndex >= day.slots.length - 2) return null;
-                    
                     const slotId = `slot-${dIndex * day.slots.length + sIndex + 1}`;
                     const edit = editedSlots[slotId];
 
@@ -698,7 +707,30 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                       }
 
                       if (!isActiveClass && !edit) {
-                          return null; // On mobile list, show scheduled classes cleanly
+                          return (
+                              <div 
+                                 key={idx} 
+                                 className={`bg-[#1c1c1e]/60 border border-[#2e2e2e] rounded-xl p-3 flex flex-col relative overflow-hidden transition-all ${isEditMode ? 'cursor-pointer ring-1 ring-white/20 hover:bg-[#252525]' : ''}`}
+                                 style={{ borderLeftColor: '#474b4e', borderLeftWidth: '4px' }}
+                                 onClick={() => {
+                                     if (isEditMode) {
+                                         handleSlotClick(slotId, '', '');
+                                     }
+                                 }}
+                              >
+                                 <div className="flex justify-between items-center mb-1">
+                                     <div className="font-semibold text-gray-400 text-[0.95em]">
+                                         {cleanSlotText || rawSlotText || slotId}
+                                     </div>
+                                     <div className="text-[11px] font-medium px-2 py-0.5 bg-[#252528] rounded-md text-gray-400 shrink-0">
+                                         {timeHeader}
+                                     </div>
+                                 </div>
+                                 <div className="text-xs text-gray-500 font-normal mt-0.5">
+                                     Free Slot
+                                 </div>
+                              </div>
+                          );
                       }
 
                       return (

@@ -128,7 +128,15 @@ export default function GpaPage() {
   const router = useRouter();
   const [netId, setNetId] = useState<string>('');
   const [profileData, setProfileData] = useState<any>(null);
-  const [calendarData, setCalendarData] = useState<any>(null);
+  const [calendarData, setCalendarData] = useState<any>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const stored = localStorage.getItem('unfuglyData_calendar');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [prevCgpa, setPrevCgpa] = useState<string>('');
   const [prevCredits, setPrevCredits] = useState<string>('');
