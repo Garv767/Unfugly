@@ -241,20 +241,20 @@ function setupPinnedSidebar() {
         padding-right: 32px !important;
       }
 
-      /* Rounded container filled completely with DodgerBlue */
+      /* Rounded container filled completely with #1E88E5 */
       .unfugly-pinned-wrapper {
-        background: dodgerblue !important;
-        border: 2px solid dodgerblue !important;
+        background: #1E88E5 !important;
+        border: 2px solid #1E88E5 !important;
         border-radius: 10px !important;
         margin: 8px 8px 12px 8px !important;
         padding: 6px 4px !important;
-        box-shadow: 0 4px 14px rgba(30, 144, 255, 0.35) !important;
+        box-shadow: 0 4px 14px rgba(30, 136, 229, 0.35) !important;
         box-sizing: border-box !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
-        background: #187bcd !important;
-        box-shadow: 0 0 18px rgba(30, 144, 255, 0.75) !important;
+        background: #1565C0 !important;
+        box-shadow: 0 0 18px rgba(30, 136, 229, 0.75) !important;
       }
       .unfugly-pinned-wrapper .nav-link {
         color: #ffffff !important;
@@ -350,8 +350,8 @@ function setupPinnedSidebar() {
       /* Drop indicator line */
       .unfugly-drop-indicator {
         height: 2px;
-        background: dodgerblue;
-        box-shadow: 0 0 8px rgba(30, 144, 255, 0.9);
+        background: #1E88E5;
+        box-shadow: 0 0 8px rgba(30, 136, 229, 0.9);
         margin: 1px 0;
         pointer-events: none;
       }
@@ -737,6 +737,8 @@ function setupSpCaptchaSolver() {
         margin-bottom: 5px;
         margin-left: 0 !important;
         padding-left: 0 !important;
+        width: 100% !important;
+        clear: both !important;
         box-sizing: border-box;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
@@ -782,22 +784,25 @@ function setupSpCaptchaSolver() {
 
   function renderUiReflection(input, solvedText, duration) {
     let container = document.getElementById('unfugly-captcha-reflection');
-    const targetAnchor = input.closest('.input-group') || input;
+    // Find the enclosing form row or form group so we place the badge on its own line beneath it
+    const formRow = input.closest('.form-group, .row, .form-row') || input.parentElement;
 
     if (!container) {
       container = document.createElement('div');
       container.id = 'unfugly-captcha-reflection';
       container.className = 'unfugly-captcha-badge-container';
 
-      // Insert immediately after input (or input's input-group wrapper)
-      targetAnchor.insertAdjacentElement('afterend', container);
+      // Insert AFTER the entire form row so the captcha image is never displaced
+      formRow.insertAdjacentElement('afterend', container);
+    } else if (container.previousElementSibling !== formRow) {
+      formRow.insertAdjacentElement('afterend', container);
     }
 
     // Align padding/left edge to start exactly where input's border starts
-    if (targetAnchor && container.parentElement) {
-      const anchorRect = targetAnchor.getBoundingClientRect();
-      const parentRect = container.parentElement.getBoundingClientRect();
-      const diffX = Math.round(anchorRect.left - parentRect.left);
+    if (input && container) {
+      const inputRect = input.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const diffX = Math.round(inputRect.left - containerRect.left);
       if (diffX > 0) {
         container.style.paddingLeft = `${diffX}px`;
       } else {
