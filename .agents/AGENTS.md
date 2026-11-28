@@ -4,6 +4,7 @@ This workspace contains code rules and guidelines to follow during development:
 
 ## Development Constraints
 - Use rich aesthetics with high visual quality (gradients, smooth transitions, Inter typography, sleek dark mode).
+- **Zero Emojis Policy**: NEVER use unicode emojis (e.g. ⚡, 📌, ⚙️, ↺, ▲, ▼, etc.) in any UI components, icons, badges, alerts, buttons, tooltips, or user-facing elements across extension, webapp, or services. All icons must strictly be clean, professional inline vector SVGs or Lucide-style SVG icons.
 - Prefer `camelCase` universally across the entire codebase: all current and future API endpoints, request/response data payloads, JSON structures, frontend components, and state variables (e.g. `userNetId`, `feedbackCount`, `timetableJson`, `courseCode`, `courseTitle`, `attendanceData`). In existing Supabase database tables, retain backward-compatible column mappings while exposing `camelCase` to clients.
 - Ensure API data payloads remain uniform between backend and webapp.
 - Keep component code modularized, reusable, and free of placeholder images.

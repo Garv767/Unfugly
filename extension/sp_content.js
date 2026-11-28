@@ -132,8 +132,8 @@ setupSidebarScrollPreservation();
 // =====================================================================
 // Pinned Important Sidebar Tabs with DodgerBlue Boundary
 // Allows students to pin high-frequency tabs to the top inside a
-// single cohesive dodgerblue boundary, reorder tabs, and move tabs
-// in and out of the pinned section.
+// full-width dodgerblue boundary with pure drag-and-drop reordering,
+// jiggle animations, attach/detach transitions, and zero layout shift.
 // =====================================================================
 function setupPinnedSidebar() {
   const ACCORDION_SELECTOR = '#accordionSidenav';
@@ -149,6 +149,8 @@ function setupPinnedSidebar() {
     'listId126',  // Exam Time Table
     'listId42',   // Exam HallTicket
     'listId8',    // Grade / Mark & Credit
+    'listId24',   // Examination Results
+    'listId69',   // Fee Payment
     'listId129'   // Academic Calender/Planner
   ];
 
@@ -157,153 +159,154 @@ function setupPinnedSidebar() {
     const style = document.createElement('style');
     style.id = 'unfugly-pinned-sidebar-styles';
     style.textContent = `
+      /* Eliminate sidebar hover layout shift */
+      .sidenav-menu {
+        scrollbar-gutter: stable !important;
+        overflow-y: scroll !important;
+      }
+      .sidenav-menu::-webkit-scrollbar {
+        width: 4px !important;
+      }
+      .sidenav-menu::-webkit-scrollbar-track {
+        background: transparent !important;
+      }
+      .sidenav-menu::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, 0.12) !important;
+        border-radius: 4px !important;
+      }
+      .sidenav-menu:hover::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, 0.28) !important;
+      }
+      .sidenav .nav-link,
+      .unfugly-nav-item-wrapper .nav-link {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        padding-right: 36px !important;
+      }
+
+      /* Full-Width DodgerBlue Boundary */
       .unfugly-pinned-wrapper {
-        border: 2px solid #1e90ff !important;
-        box-shadow: 0 0 12px rgba(30, 144, 255, 0.3) !important;
-        border-radius: 9px !important;
-        margin: 8px 6px 12px 6px !important;
-        padding: 6px 0 6px 0 !important;
-        background: rgba(30, 144, 255, 0.03) !important;
-        transition: all 0.25s ease !important;
+        border-top: 2px solid dodgerblue !important;
+        border-bottom: 2px solid dodgerblue !important;
+        box-shadow: 0 0 14px rgba(30, 144, 255, 0.25) !important;
+        margin: 0 0 10px 0 !important;
+        padding: 4px 0 !important;
+        background: rgba(30, 144, 255, 0.04) !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
-        border-color: #00E676 !important;
-        box-shadow: 0 0 14px rgba(0, 230, 118, 0.4) !important;
-        background: rgba(0, 230, 118, 0.04) !important;
-      }
-      .unfugly-pinned-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 2px 10px 6px 10px;
-        border-bottom: 1px dashed rgba(30, 144, 255, 0.32);
-        margin-bottom: 4px;
-        user-select: none;
-      }
-      .unfugly-pinned-badge {
-        font-size: 10.5px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        color: #1e90ff;
-        text-transform: uppercase;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      }
-      .unfugly-pinned-actions {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-      }
-      .unfugly-header-btn {
-        background: rgba(30, 144, 255, 0.08);
-        border: 1px solid rgba(30, 144, 255, 0.35);
-        color: #1e90ff;
-        border-radius: 4px;
-        font-size: 10px;
-        font-weight: 600;
-        padding: 2px 7px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        transition: all 0.15s ease;
-      }
-      .unfugly-header-btn:hover {
-        background: rgba(30, 144, 255, 0.2);
-        border-color: #1e90ff;
-        transform: translateY(-1px);
-      }
-      .unfugly-header-btn.active {
-        background: #1e90ff;
-        color: #ffffff;
-        border-color: #1e90ff;
+        background: rgba(30, 144, 255, 0.08) !important;
+        box-shadow: 0 0 18px rgba(30, 144, 255, 0.45) !important;
       }
       .unfugly-other-wrapper {
-        margin: 6px 0;
-        padding-top: 4px;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
       }
-      .unfugly-other-header {
-        font-size: 10px;
-        font-weight: 700;
-        color: #94a3b8;
-        letter-spacing: 1px;
-        text-transform: uppercase;
-        padding: 4px 14px 4px 14px;
-        margin-bottom: 2px;
-        user-select: none;
+      .unfugly-pinned-list,
+      .unfugly-other-list {
+        min-height: 10px;
+        width: 100%;
       }
+
+      /* Navigation Item Wrapper & Drag States */
       .unfugly-nav-item-wrapper {
         display: flex;
         align-items: center;
         position: relative;
-        transition: background 0.15s ease;
+        cursor: grab;
+        user-select: none;
+        transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.15s ease;
       }
-      .unfugly-nav-item-wrapper.is-dragging {
-        opacity: 0.45;
-        background: rgba(30, 144, 255, 0.15);
+      .unfugly-nav-item-wrapper:active {
+        cursor: grabbing;
       }
       .unfugly-nav-item-wrapper .nav-link {
         flex: 1;
-        padding-right: 54px !important;
       }
+      .unfugly-nav-item-wrapper.is-dragging {
+        opacity: 0.35 !important;
+        background: rgba(30, 144, 255, 0.12) !important;
+      }
+
+      /* Jiggle Animation during active drag */
+      @keyframes unfuglyJiggle {
+        0% { transform: rotate(0deg); }
+        25% { transform: rotate(-0.55deg); }
+        75% { transform: rotate(0.55deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .unfugly-dragging-active .unfugly-nav-item-wrapper:not(.is-dragging) {
+        animation: unfuglyJiggle 0.2s infinite ease-in-out;
+      }
+
+      /* Attach & Detach Transitions */
+      @keyframes unfuglyAttach {
+        0% { transform: scale(0.92); opacity: 0.4; }
+        50% { transform: scale(1.03); box-shadow: 0 0 16px rgba(30, 144, 255, 0.5); }
+        100% { transform: scale(1); opacity: 1; box-shadow: none; }
+      }
+      @keyframes unfuglyDetach {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(0.94); opacity: 0.5; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .unfugly-anim-attach {
+        animation: unfuglyAttach 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+      }
+      .unfugly-anim-detach {
+        animation: unfuglyDetach 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+      }
+
+      /* Clean SVG Pin Toggle Button */
       .unfugly-item-controls {
         position: absolute;
         right: 8px;
         display: flex;
         align-items: center;
-        gap: 3px;
         z-index: 2;
       }
       .unfugly-pin-toggle-btn {
         background: transparent;
         border: none;
         cursor: pointer;
-        font-size: 11px;
-        padding: 2px 4px;
+        padding: 4px;
         border-radius: 4px;
-        opacity: 0.35;
-        transition: all 0.15s ease;
-        line-height: 1;
+        color: #94a3b8;
+        opacity: 0.28;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
       }
       .unfugly-nav-item-wrapper:hover .unfugly-pin-toggle-btn,
       .unfugly-pin-toggle-btn.is-pinned {
         opacity: 1;
       }
       .unfugly-pin-toggle-btn.is-pinned {
-        filter: drop-shadow(0 0 3px rgba(30, 144, 255, 0.7));
+        color: #1e90ff !important;
+        filter: drop-shadow(0 0 4px rgba(30, 144, 255, 0.7));
       }
       .unfugly-pin-toggle-btn:hover {
-        transform: scale(1.2);
+        color: #1e90ff !important;
+        transform: scale(1.25);
         opacity: 1 !important;
       }
-      .unfugly-reorder-btn {
-        display: none;
-        background: rgba(0, 0, 0, 0.06);
-        border: 1px solid rgba(0, 0, 0, 0.12);
-        color: #475569;
-        cursor: pointer;
-        font-size: 9px;
-        padding: 1px 4px;
-        border-radius: 3px;
-        line-height: 1;
-        transition: all 0.12s ease;
+      .unfugly-pin-toggle-btn svg {
+        pointer-events: none;
       }
-      .unfugly-reorder-mode .unfugly-reorder-btn {
-        display: inline-flex;
-      }
-      .unfugly-reorder-btn:hover {
-        background: #1e90ff;
-        color: #ffffff;
-        border-color: #1e90ff;
-      }
-      .unfugly-drop-placeholder {
-        height: 3px;
-        background: #1e90ff;
-        border-radius: 2px;
-        margin: 2px 8px;
-        box-shadow: 0 0 6px rgba(30, 144, 255, 0.8);
+
+      /* Drop indicator line */
+      .unfugly-drop-indicator {
+        height: 2px;
+        background: dodgerblue;
+        box-shadow: 0 0 8px rgba(30, 144, 255, 0.9);
+        margin: 1px 0;
+        pointer-events: none;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -327,9 +330,15 @@ function setupPinnedSidebar() {
   });
 
   function renderSidebarSections(pinnedIds, customOrder) {
-    // Collect all nav link elements (id="listId...")
     const allLinks = Array.from(accordion.querySelectorAll('a[id^="listId"]'));
     if (!allLinks.length) return;
+
+    // Cache original portal index for each item so unpinned items stay in natural order
+    allLinks.forEach((link, idx) => {
+      if (!link.dataset.originalIndex) {
+        link.dataset.originalIndex = idx.toString();
+      }
+    });
 
     // Create container elements if not present
     let pinnedWrapper = document.getElementById('unfugly-pinned-wrapper');
@@ -337,27 +346,7 @@ function setupPinnedSidebar() {
       pinnedWrapper = document.createElement('div');
       pinnedWrapper.id = 'unfugly-pinned-wrapper';
       pinnedWrapper.className = 'unfugly-pinned-wrapper';
-      pinnedWrapper.innerHTML = `
-        <div class="unfugly-pinned-header">
-          <div class="unfugly-pinned-title">
-            <span class="unfugly-pinned-badge">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M16 4v3.5l2 2V11h-5.5v7.5l-1 1-1-1V11H5V9.5l2-2V4h9m1-2H7a1 1 0 0 0-1 1v2.5a1 1 0 0 0 .29.71L8 8v1a1 1 0 0 0 1 1h1.5v6.59l1.29 1.29a1 1 0 0 0 1.42 0L14.5 16.59V10H16a1 1 0 0 0 1-1V8l1.71-1.79A1 1 0 0 0 19 5.5V3a1 1 0 0 0-1-1z"/>
-              </svg>
-              PINNED SHORTCUTS
-            </span>
-          </div>
-          <div class="unfugly-pinned-actions">
-            <button type="button" class="unfugly-header-btn" id="unfugly-btn-reorder" title="Toggle Reorder Controls">
-              <span>⚙️</span> Customize
-            </button>
-            <button type="button" class="unfugly-header-btn" id="unfugly-btn-reset" title="Reset to default pinned tabs">
-              ↺ Reset
-            </button>
-          </div>
-        </div>
-        <div class="unfugly-pinned-list" id="unfugly-pinned-list"></div>
-      `;
+      pinnedWrapper.innerHTML = `<div class="unfugly-pinned-list" id="unfugly-pinned-list"></div>`;
     }
 
     let otherWrapper = document.getElementById('unfugly-other-wrapper');
@@ -365,10 +354,7 @@ function setupPinnedSidebar() {
       otherWrapper = document.createElement('div');
       otherWrapper.id = 'unfugly-other-wrapper';
       otherWrapper.className = 'unfugly-other-wrapper';
-      otherWrapper.innerHTML = `
-        <div class="unfugly-other-header">All Portal Services</div>
-        <div class="unfugly-other-list" id="unfugly-other-list"></div>
-      `;
+      otherWrapper.innerHTML = `<div class="unfugly-other-list" id="unfugly-other-list"></div>`;
     }
 
     // Place containers at the top of accordion
@@ -382,7 +368,7 @@ function setupPinnedSidebar() {
     const pinnedList = document.getElementById('unfugly-pinned-list');
     const otherList = document.getElementById('unfugly-other-list');
 
-    // Create a map of items by ID
+    // Create a map of item wrappers
     const itemMap = new Map();
     allLinks.forEach((link) => {
       let wrapper = link.closest('.unfugly-nav-item-wrapper');
@@ -390,165 +376,157 @@ function setupPinnedSidebar() {
         wrapper = document.createElement('div');
         wrapper.className = 'unfugly-nav-item-wrapper';
         wrapper.dataset.listId = link.id;
+        wrapper.dataset.originalIndex = link.dataset.originalIndex || '0';
         link.parentNode.insertBefore(wrapper, link);
         wrapper.appendChild(link);
 
-        // Add control buttons
+        // Add SVG Pin Control Button (NO EMOJIS)
         const controls = document.createElement('div');
         controls.className = 'unfugly-item-controls';
 
-        // Up & Down buttons
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'unfugly-reorder-btn';
-        upBtn.innerHTML = '▲';
-        upBtn.title = 'Move Up';
-        upBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          moveItem(wrapper, -1);
-        };
-
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'unfugly-reorder-btn';
-        downBtn.innerHTML = '▼';
-        downBtn.title = 'Move Down';
-        downBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          moveItem(wrapper, 1);
-        };
-
-        // Pin/Unpin Toggle
         const pinBtn = document.createElement('button');
         pinBtn.type = 'button';
         pinBtn.className = 'unfugly-pin-toggle-btn';
-        pinBtn.innerHTML = '📌';
         pinBtn.title = 'Pin / Unpin Tab';
+        pinBtn.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="17" x2="12" y2="22"></line>
+            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
+          </svg>
+        `;
         pinBtn.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();
-          togglePinTab(link.id);
+          togglePinTab(link.id, wrapper);
         };
 
-        controls.appendChild(upBtn);
-        controls.appendChild(downBtn);
         controls.appendChild(pinBtn);
         wrapper.appendChild(controls);
 
-        // Drag & drop support
         setupDragAndDrop(wrapper);
       }
       itemMap.set(link.id, wrapper);
     });
 
-    // Determine ordering
-    const sortedIds = [];
+    // Pinned section order
+    const pinnedOrdered = [];
     if (customOrder && customOrder.length) {
       customOrder.forEach((id) => {
-        if (itemMap.has(id)) sortedIds.push(id);
+        if (pinnedIds.includes(id) && itemMap.has(id)) {
+          pinnedOrdered.push(id);
+        }
       });
     }
-    // Append any unlisted items in original appearance order
-    allLinks.forEach((link) => {
-      if (!sortedIds.includes(link.id)) {
-        sortedIds.push(link.id);
+    pinnedIds.forEach((id) => {
+      if (!pinnedOrdered.includes(id) && itemMap.has(id)) {
+        pinnedOrdered.push(id);
       }
     });
 
-    // Render into appropriate container
-    sortedIds.forEach((id) => {
+    // Render pinned items
+    pinnedOrdered.forEach((id) => {
       const wrapper = itemMap.get(id);
       if (!wrapper) return;
-
-      const isPinned = pinnedIds.includes(id);
       const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
       if (pinBtn) {
-        if (isPinned) {
-          pinBtn.classList.add('is-pinned');
-          pinBtn.title = 'Unpin from Top';
-        } else {
-          pinBtn.classList.remove('is-pinned');
-          pinBtn.title = 'Pin to DodgerBlue Top Box';
-        }
+        pinBtn.classList.add('is-pinned');
+        pinBtn.title = 'Unpin Tab';
       }
+      pinnedList.appendChild(wrapper);
+    });
 
-      if (isPinned) {
-        pinnedList.appendChild(wrapper);
-      } else {
-        otherList.appendChild(wrapper);
+    // Render remaining unpinned items strictly sorted by original portal order
+    const unpinnedWrappers = [];
+    allLinks.forEach((link) => {
+      if (!pinnedIds.includes(link.id)) {
+        const wrapper = itemMap.get(link.id);
+        if (wrapper) unpinnedWrappers.push(wrapper);
       }
     });
 
-    // Hook Header Actions
-    const reorderBtn = document.getElementById('unfugly-btn-reorder');
-    if (reorderBtn) {
-      reorderBtn.onclick = (e) => {
-        e.preventDefault();
-        const isEditing = accordion.classList.toggle('unfugly-reorder-mode');
-        reorderBtn.classList.toggle('active', isEditing);
-        reorderBtn.innerHTML = isEditing ? '✓ Done' : '<span>⚙️</span> Customize';
-      };
-    }
+    unpinnedWrappers.sort((a, b) => {
+      const idxA = parseInt(a.dataset.originalIndex || '0', 10);
+      const idxB = parseInt(b.dataset.originalIndex || '0', 10);
+      return idxA - idxB;
+    });
 
-    const resetBtn = document.getElementById('unfugly-btn-reset');
-    if (resetBtn) {
-      resetBtn.onclick = (e) => {
-        e.preventDefault();
-        chrome.storage.local.set(
-          {
-            unfuglySpPinnedTabs: [...DEFAULT_PINNED_IDS],
-            unfuglySpSidebarOrder: []
-          },
-          () => {
-            renderSidebarSections([...DEFAULT_PINNED_IDS], []);
-          }
-        );
-      };
-    }
+    unpinnedWrappers.forEach((wrapper) => {
+      const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
+      if (pinBtn) {
+        pinBtn.classList.remove('is-pinned');
+        pinBtn.title = 'Pin to Top';
+      }
+      otherList.appendChild(wrapper);
+    });
   }
 
-  function togglePinTab(targetId) {
+  function togglePinTab(targetId, wrapper) {
     chrome.storage.local.get(['unfuglySpPinnedTabs', 'unfuglySpSidebarOrder'], (data) => {
       let pinnedIds = data.unfuglySpPinnedTabs;
       if (!Array.isArray(pinnedIds)) pinnedIds = [...DEFAULT_PINNED_IDS];
 
-      if (pinnedIds.includes(targetId)) {
-        pinnedIds = pinnedIds.filter((id) => id !== targetId);
-      } else {
-        pinnedIds.push(targetId);
-      }
+      const pinnedList = document.getElementById('unfugly-pinned-list');
+      const otherList = document.getElementById('unfugly-other-list');
+      if (!pinnedList || !otherList) return;
 
-      chrome.storage.local.set({ unfuglySpPinnedTabs: pinnedIds }, () => {
-        renderSidebarSections(pinnedIds, data.unfuglySpSidebarOrder || []);
-      });
+      const isCurrentlyPinned = pinnedIds.includes(targetId);
+
+      if (isCurrentlyPinned) {
+        // Move to unpinned section with detach animation
+        pinnedIds = pinnedIds.filter((id) => id !== targetId);
+        wrapper.classList.remove('unfugly-anim-attach');
+        wrapper.classList.add('unfugly-anim-detach');
+
+        setTimeout(() => {
+          wrapper.classList.remove('unfugly-anim-detach');
+          // Insert back in natural original index order
+          const myOriginalIdx = parseInt(wrapper.dataset.originalIndex || '0', 10);
+          const siblings = Array.from(otherList.children);
+          let inserted = false;
+          for (const sib of siblings) {
+            const sibIdx = parseInt(sib.dataset.originalIndex || '0', 10);
+            if (sibIdx > myOriginalIdx) {
+              otherList.insertBefore(wrapper, sib);
+              inserted = true;
+              break;
+            }
+          }
+          if (!inserted) otherList.appendChild(wrapper);
+
+          const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
+          if (pinBtn) {
+            pinBtn.classList.remove('is-pinned');
+            pinBtn.title = 'Pin to Top';
+          }
+          saveCurrentOrder();
+        }, 150);
+      } else {
+        // Move to pinned section with attach animation
+        pinnedIds.push(targetId);
+        wrapper.classList.remove('unfugly-anim-detach');
+        wrapper.classList.add('unfugly-anim-attach');
+
+        setTimeout(() => {
+          pinnedList.appendChild(wrapper);
+          const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
+          if (pinBtn) {
+            pinBtn.classList.add('is-pinned');
+            pinBtn.title = 'Unpin Tab';
+          }
+          saveCurrentOrder();
+          setTimeout(() => wrapper.classList.remove('unfugly-anim-attach'), 350);
+        }, 150);
+      }
     });
   }
 
-  function moveItem(wrapper, direction) {
-    const parent = wrapper.parentElement;
-    if (!parent) return;
-
-    if (direction === -1 && wrapper.previousElementSibling) {
-      parent.insertBefore(wrapper, wrapper.previousElementSibling);
-      saveCurrentOrder();
-    } else if (direction === 1 && wrapper.nextElementSibling) {
-      parent.insertBefore(wrapper.nextElementSibling, wrapper);
-      saveCurrentOrder();
-    }
-  }
-
   function saveCurrentOrder() {
-    const allWrappers = Array.from(accordion.querySelectorAll('.unfugly-nav-item-wrapper'));
-    const order = allWrappers.map((w) => w.dataset.listId).filter(Boolean);
-
     const pinnedList = document.getElementById('unfugly-pinned-list');
     const pinnedWrappers = pinnedList ? Array.from(pinnedList.querySelectorAll('.unfugly-nav-item-wrapper')) : [];
     const pinnedIds = pinnedWrappers.map((w) => w.dataset.listId).filter(Boolean);
 
     chrome.storage.local.set({
-      unfuglySpSidebarOrder: order,
+      unfuglySpSidebarOrder: pinnedIds,
       unfuglySpPinnedTabs: pinnedIds
     });
   }
@@ -561,12 +539,14 @@ function setupPinnedSidebar() {
     wrapper.addEventListener('dragstart', (e) => {
       draggedItem = wrapper;
       wrapper.classList.add('is-dragging');
+      document.body.classList.add('unfugly-dragging-active');
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', wrapper.dataset.listId);
+      e.dataTransfer.setData('text/plain', wrapper.dataset.listId || '');
     });
 
     wrapper.addEventListener('dragend', () => {
       wrapper.classList.remove('is-dragging');
+      document.body.classList.remove('unfugly-dragging-active');
       draggedItem = null;
       document.querySelectorAll('.unfugly-pinned-wrapper').forEach((el) => el.classList.remove('drag-over-zone'));
       saveCurrentOrder();
@@ -585,6 +565,19 @@ function setupPinnedSidebar() {
         parent.insertBefore(draggedItem, wrapper);
       } else {
         parent.insertBefore(draggedItem, wrapper.nextSibling);
+      }
+
+      // Check if dragged item switched between pinned and other
+      const pinnedList = document.getElementById('unfugly-pinned-list');
+      const pinBtn = draggedItem.querySelector('.unfugly-pin-toggle-btn');
+      if (pinBtn && pinnedList) {
+        if (draggedItem.parentElement === pinnedList) {
+          pinBtn.classList.add('is-pinned');
+          pinBtn.title = 'Unpin Tab';
+        } else {
+          pinBtn.classList.remove('is-pinned');
+          pinBtn.title = 'Pin to Top';
+        }
       }
     });
   }
@@ -794,12 +787,12 @@ function setupSpCaptchaSolver() {
     }
 
     container.innerHTML = `
-      <div class="unfugly-captcha-badge" title="Solved by Unfugly (sub-50ms offline ONNX)">
+      <div class="unfugly-captcha-badge" title="Solved by Unfugly">
         <span class="unfugly-badge-label">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00E676" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
-          Solved by Unfugly:
+          Solved by Unfugly
         </span>
         <span class="unfugly-badge-value">${solvedText}</span>
       </div>

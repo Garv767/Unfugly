@@ -343,20 +343,21 @@ Cloud hosting environments (Render, AWS, GCP) reside on datacenter ASNs that are
 
 ### 4.6 Student Portal Live DOM Manipulation & Backend Cookie Validation (`sp_content.js`)
 The Unfugly extension functions as an in-portal live DOM enhancer with **no popup window** and **no separate extension login**:
+- **Strict Zero Emojis Standard**: All user-facing icons, badges, indicators, and buttons across extension and webapp strictly utilize inline vector SVGs; unicode emojis are forbidden.
 1. **Zero-Click In-Process ONNX Captcha Solver & Stale Session Auto-Recovery**:
    - `sp_content.js` monitors `#captcha` and `#secure_captcha` / `#captchaImg`.
    - Bundles `onnxruntime-web` and `common_old.onnx` via an MV3 offscreen document (`script-src 'self' 'wasm-unsafe-eval'`), executing bilinear resize and CTC greedy collapse decoding in sub-50ms directly on the student's hardware.
    - **Background Idle Session Recovery**: Fixes the portal lockout bug where tabs left open in the background experience server session timeouts and stale `timeElapsed` counters, causing form submissions to fail silently and burn captcha attempts. Detects inactivity exceeding 3m20s, caches entered NetID into `sessionStorage['unfugly_cached_login_user']`, and executes a clean automatic refresh when the tab regains focus or user hits Enter, ensuring a fresh session and 1-shot login.
    - **Form Hygiene**: Strips duplicate dynamically-appended security tokens (`dtoken_*`, `cptoken_*`) before form submission and enables clean Enter key submission.
-   - **Signature UI Verification Badge**: Injects a dark glassmorphic badge beneath the captcha field: `⚡ Solved by Unfugly: [CODE]` with an emerald `#00E676` border, pulse animation, and hover tooltip.
-2. **Pinned Important Tabs with DodgerBlue Boundary (`#accordionSidenav`)**:
-   - Encapsulates high-frequency navigation tabs (Dashboard, Attendance, Timetable, Internal Marks, Exam Time Table, Hall Ticket, Grades, Calendar) into a single cohesive container pinned at the top of the SP sidebar.
-   - **DodgerBlue Boundary**: Wrapped in `border: 2px solid dodgerblue` (`#1e90ff`) with `box-shadow: 0 0 12px rgba(30, 144, 255, 0.3)` and branded `PINNED SHORTCUTS` header.
-   - **User Customization**:
-     - Interactive pin/unpin buttons (📌) on every tab allow students to move services into or out of the dodgerblue pinned boundary with 1 click.
-     - "Customize" mode with Up/Down buttons (`▲`, `▼`) and HTML5 Drag & Drop allows custom positioning within and between sections.
-     - Persists tab ordering and pinned IDs in `chrome.storage.local` under camelCase keys `unfuglySpPinnedTabs` and `unfuglySpSidebarOrder`, surviving page transitions.
-     - Includes a 1-click Reset button to restore Unfugly default pinned tabs.
+   - **Signature UI Verification Badge**: Injects a dark glassmorphic badge beneath the captcha field: `Solved by Unfugly` with an inline checkmark SVG, code pill, emerald `#00E676` border, pulse animation, and tooltip.
+2. **Pinned Important Tabs with Full-Width DodgerBlue Boundary (`#accordionSidenav`)**:
+   - Encapsulates high-frequency navigation tabs (Dashboard, Attendance, Timetable, Internal Marks, Exam Time Table, Exam HallTicket, Grade / Mark & Credit, Examination Results, Fee Payment, Academic Calendar) at the top of the SP sidebar.
+   - **Full-Width Fill DodgerBlue Boundary**: Edge-to-edge container filled with `border-top: 2px solid dodgerblue; border-bottom: 2px solid dodgerblue;` (or full bleed `2px solid dodgerblue`) and smooth glow (`#1e90ff`) with zero unnecessary headers or clutter.
+   - **Zero Layout Shift Engine**: Solves the portal bug where hovering over `.sidenav-menu` spawned a vertical scrollbar that shrunk text width and caused long tab titles to wrap and shift the entire sidebar. Employs `scrollbar-gutter: stable;` and `white-space: nowrap; text-overflow: ellipsis;` to guarantee 100% zero UI shift.
+   - **User Customization & Interactive Animations**:
+     - Native Drag & Drop with Raycast-style **jiggle animation** on active drag and springy **detaching / attaching animations** when moving tabs into or out of the pinned section.
+     - Interactive inline SVG pin button on every tab to instantly toggle pinned status.
+     - Preserves original portal sequence for unpinned items and persists all customizations in `chrome.storage.local` under camelCase keys `unfuglySpPinnedTabs` and `unfuglySpSidebarOrder`.
 3. **Backend Cookie Handshake & Verification (No Separate Extension Login)**:
    - The student logs into Student Portal (`sp.srmist.edu.in`) using their normal university workflow.
    - Upon successful entry (`students/template/HRDSystem.jsp`), the extension intercepts the active Student Portal session cookies (`JSESSIONID`, `TS9dec798a027`) and transmits them to the Unfugly backend.
