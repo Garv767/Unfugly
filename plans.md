@@ -98,9 +98,9 @@ Status legend:
 - [x] synchronous calendar caching
   > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
 - [x] dynamic calendar feed (.ics subscription) & default RFC 5545 cancellation
-  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping and 1-click token reset. Non-existent or revoked tokens by default return a clean RFC 5545 `METHOD:CANCEL` feed to trigger calendar clients to purge cached events without requiring separate database tables.
-- [ ] calendar feed options: auto-delete past / done classes
-  > *Status:* Pending (`[ ]`). Provide configurable options for the calendar subscription feed allowing students to automatically prune or hide classes that have already occurred, keeping device calendars focused strictly on upcoming sessions and reducing calendar clutter.
+  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping and 1-click token reset. Non-existent or revoked tokens by default return a clean RFC 5545 `METHOD:CANCEL` feed to trigger calendar clients to purge cached events without requiring separate database tables. Protected by a sliding-window rate limit of strictly 10 sync requests per token per 24 hours to prevent multi-device piracy and link sharing. Class schedules are generated exclusively for active semester dates, while upcoming terms only display Day Order and holiday banners.
+- [x] calendar feed options: auto-delete past / done classes
+  > *Status:* Completed (`[x]`). Implemented via `?prunePast=true` / `?past=false` query parameters and a 1-click 'Fast Sync' toggle in the Webapp subscription modal, omitting completed past classes to drop event count and achieve instantaneous ~1s device sync.
 - [ ] class reminder notifications (calendar VALARM alarms)
   > *Status:* Pending (`[ ]`). Add native RFC 5545 VALARM audio/display alarms into the WebCal feed (e.g. 10 or 15 minutes before class starts) and optional webapp push notifications for upcoming lectures, labs, and room assignments.
 - [ ] class-wide assessment dates in academic calendar

@@ -62,6 +62,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
   const [showSyncModal, setShowSyncModal] = useState(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState('');
   const [cachedFeedData, setCachedFeedData] = useState<{ icsUrl: string, webcalUrl: string, feedToken: string } | null>(null);
+  const [prunePastClasses, setPrunePastClasses] = useState(false);
 
   const fetchFeedUrls = async () => {
     if (cachedFeedData) return cachedFeedData;
@@ -78,12 +79,13 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
     try {
       const data = await fetchFeedUrls();
       if (data?.webcalUrl) {
+        const finalUrl = prunePastClasses ? `${data.webcalUrl}?prunePast=true` : data.webcalUrl;
         if (navigator.clipboard) {
-          await navigator.clipboard.writeText(data.webcalUrl);
+          await navigator.clipboard.writeText(finalUrl);
           setCopiedFeed(true);
           setTimeout(() => setCopiedFeed(false), 3000);
         }
-        window.open(data.webcalUrl, '_blank');
+        window.open(finalUrl, '_blank');
       }
     } catch (_) {}
   };
@@ -810,6 +812,21 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                 <p className="text-xs text-gray-400 leading-relaxed">
                   Subscribes your device to live classes, timetable changes, and SRM holidays. Compatible with Google Calendar, Apple Calendar, and Outlook.
                 </p>
+
+                {/* Fast Sync Option: Prune past classes */}
+                <label className="flex items-center gap-2.5 p-2 rounded-lg bg-[#1e1e1e] border border-[#333] cursor-pointer hover:border-gray-600 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={prunePastClasses}
+                    onChange={(e) => setPrunePastClasses(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded bg-[#121212] border-gray-600 text-blue-500 focus:ring-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-semibold text-gray-200">Fast Sync (Omit past completed classes)</span>
+                    <span className="text-[10px] text-gray-400">Syncs in 1s by including only active and upcoming semester classes</span>
+                  </div>
+                </label>
+
                 <button
                   onClick={handleSubscribeCalendar}
                   className="w-full mt-1 py-2.5 px-3 bg-[#1E88E5] hover:bg-[#1976D2] text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md"
@@ -824,9 +841,10 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-amber-400 shrink-0 mt-0.5">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                 </svg>
-                <p className="leading-snug">
-                  This subscription URL contains your private student feed token. Never share this link publicly. If compromised, reset your token below immediately.
-                </p>
+                <div className="flex flex-col gap-1 leading-snug">
+                  <span className="text-gray-300 font-medium">Private Subscription & Device Protection</span>
+                  <span>Personal URL with token. Limited to 10 syncs/day per token to prevent multi-device piracy. Never share link publicly.</span>
+                </div>
               </div>
 
               {/* Reset Private Token */}

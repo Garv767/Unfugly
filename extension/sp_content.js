@@ -1214,24 +1214,48 @@ if (document.readyState === 'loading') {
 
 // =====================================================================
 // Helper: Resolve Current Student NetID
+// Priority 1: Direct extraction from institutional email on dashboard
 // =====================================================================
 function resolveCurrentStudentNetId() {
-    // 1. From .sidenav-footer
-    const footer = document.querySelector('.sidenav-footer, footer');
-    if (footer) {
-        const netIdMatch = (footer.textContent || '').match(/([a-zA-Z]{2}\d{13}|\b[a-zA-Z]{2}\d{4,}\b)/);
-        if (netIdMatch) return netIdMatch[1].toUpperCase();
-    }
-    // 2. From cached login user in sessionStorage
-    const cachedUser = sessionStorage.getItem('unfugly_cached_login_user');
-    if (cachedUser) return cachedUser.trim().toUpperCase();
+    // 1. Extract from email on dashboard DOM (e.g. mp6863@srmist.edu.in -> mp6863)
+    try {
+        const bodyText = document.body ? document.body.innerText : '';
+        const emailMatch = bodyText.match(/([a-zA-Z0-9._%+-]+)@srmist\.edu\.in/i);
+        if (emailMatch && emailMatch[1]) {
+            const netId = emailMatch[1].toLowerCase();
+            try {
+                sessionStorage.setItem('unfugly_cached_netid', netId);
+                localStorage.setItem('unfugly_student_netid', netId);
+            } catch (_) {}
+            return netId;
+        }
+    } catch (_) {}
 
-    // 3. From localStorage unfuglyData_* keys
+    // 2. From cached storage
+    try {
+        const sessNetId = sessionStorage.getItem('unfugly_cached_netid');
+        if (sessNetId && !/^ra\d/i.test(sessNetId)) return sessNetId.toLowerCase();
+        const localNetId = localStorage.getItem('unfugly_student_netid');
+        if (localNetId && !/^ra\d/i.test(localNetId)) return localNetId.toLowerCase();
+    } catch (_) {}
+
+    // 3. From cached login user if it is a NetID (not registration number)
+    try {
+        const cachedUser = sessionStorage.getItem('unfugly_cached_login_user');
+        if (cachedUser && !/^ra\d/i.test(cachedUser)) {
+            return cachedUser.trim().toLowerCase();
+        }
+    } catch (_) {}
+
+    // 4. From localStorage unfuglyData_* keys if not 'calendar' and not 'ra...'
     try {
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i) || '';
             if (k.startsWith('unfuglyData_') && k !== 'unfuglyData_calendar') {
-                return k.replace('unfuglyData_', '').toUpperCase();
+                const candidate = k.replace('unfuglyData_', '').toLowerCase();
+                if (!candidate.startsWith('ra2') && !candidate.startsWith('ra')) {
+                    return candidate;
+                }
             }
         }
     } catch (_) {}
@@ -1240,9 +1264,9 @@ function resolveCurrentStudentNetId() {
 }
 
 // =====================================================================
-// 1. Hall Ticket Direct PDF Download Button
-// Injects a direct "Download PDF" button right beside the original hyperlink
-// on StudentHallticket.jsp and adds a print button on StudentHallticketinner.jsp.
+// 1. Hall Ticket Direct 1-Click PDF Download
+// Pairs with #cmddownload (70% width for official, 30% for Unfugly)
+// and performs instant 1-click PDF download with zero fuzz/redirects.
 // =====================================================================
 function setupHallTicketDownload() {
     function injectStyles() {
@@ -1250,40 +1274,51 @@ function setupHallTicketDownload() {
         const style = document.createElement('style');
         style.id = 'unfugly-hallticket-styles';
         style.textContent = `
+            .unfugly-hallticket-btn-row {
+                display: flex !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                width: 100% !important;
+                gap: 12px !important;
+                box-sizing: border-box !important;
+                margin: 8px 0 !important;
+            }
             .unfugly-hallticket-pdf-btn {
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                background: #1E88E5;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 6px !important;
+                background: #1E88E5 !important;
                 color: #ffffff !important;
-                border: none;
-                border-radius: 6px;
-                padding: 5px 12px;
-                font-size: 12px;
-                font-weight: 600;
-                cursor: pointer;
-                margin-left: 8px;
-                box-shadow: 0 2px 6px rgba(30, 136, 229, 0.35);
-                transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-                font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-                vertical-align: middle;
+                border: none !important;
+                border-radius: 6px !important;
+                font-size: 12px !important;
+                font-weight: 600 !important;
+                line-height: 1.3 !important;
+                cursor: pointer !important;
+                white-space: nowrap !important;
+                box-shadow: 0 2px 6px rgba(30, 136, 229, 0.35) !important;
+                transition: background-color 0.15s ease, transform 0.1s ease !important;
+                font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif !important;
                 text-decoration: none !important;
+                box-sizing: border-box !important;
             }
             .unfugly-hallticket-pdf-btn:hover {
-                background: #1565C0;
+                background: #1565C0 !important;
                 color: #ffffff !important;
-                box-shadow: 0 4px 12px rgba(30, 136, 229, 0.5);
-                transform: translateY(-1px);
+                transform: translateY(-1px) !important;
+                box-shadow: 0 4px 12px rgba(30, 136, 229, 0.45) !important;
             }
             .unfugly-hallticket-pdf-btn:active {
-                transform: translateY(0);
+                transform: translateY(0) !important;
             }
             .unfugly-hallticket-pdf-btn svg {
                 pointer-events: none;
+                flex-shrink: 0;
             }
             @media print {
                 .unfugly-hallticket-pdf-btn,
-                .unfugly-floating-pdf-btn-container {
+                .unfugly-hallticket-btn-row {
                     display: none !important;
                 }
             }
@@ -1293,104 +1328,124 @@ function setupHallTicketDownload() {
 
     injectStyles();
 
-    // Floating print button if directly viewing StudentHallticketinner.jsp
-    if (window.location.href.includes('StudentHallticketinner') && !document.getElementById('unfugly-floating-hallticket-btn')) {
-        const floatingContainer = document.createElement('div');
-        floatingContainer.id = 'unfugly-floating-hallticket-btn';
-        floatingContainer.className = 'unfugly-floating-pdf-btn-container';
-        floatingContainer.style.cssText = 'position:fixed;top:16px;right:24px;z-index:999999;';
-        floatingContainer.innerHTML = `
-            <button type="button" class="unfugly-hallticket-pdf-btn" style="padding:8px 16px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,0.35);">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    function checkAndInjectButtons() {
+        // Target official hall ticket download button or action link
+        const targetElements = Array.from(document.querySelectorAll('#cmddownload, button[onclick*="funPrintHallTicket"], a[onclick*="funPrintHallTicket"]'));
+        targetElements.forEach((el) => {
+            if (el.dataset.unfuglyPdfBtnInjected === 'true') {
+                // Ensure 70% width is maintained even if SP re-renders styles
+                el.style.flex = '0 0 calc(70% - 6px)';
+                el.style.width = 'calc(70% - 6px)';
+                el.style.maxWidth = 'calc(70% - 6px)';
+                return;
+            }
+            if (el.closest('#accordionSidenav, .sidenav, nav, thead, .card-header')) return;
+
+            el.dataset.unfuglyPdfBtnInjected = 'true';
+
+            const pdfBtn = document.createElement('button');
+            pdfBtn.type = 'button';
+            pdfBtn.id = 'unfugly-hallticket-download-btn';
+            pdfBtn.className = 'unfugly-hallticket-pdf-btn';
+            pdfBtn.title = '1-Click Direct Download Hall Ticket PDF via Unfugly';
+            pdfBtn.innerHTML = `
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                     <polyline points="7 10 12 15 17 10"/>
                     <line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
-                <span>Download / Print PDF</span>
-            </button>
-        `;
-        const btn = floatingContainer.querySelector('button');
-        if (btn) btn.onclick = () => window.print();
-        document.body.appendChild(floatingContainer);
-    }
+                <span>Download PDF(Unfugly)</span>
+            `;
 
-    function checkAndInjectButtons() {
-        const candidates = Array.from(document.querySelectorAll('a, button, input[type="button"]'));
-        candidates.forEach((el) => {
-            if (el.dataset.unfuglyPdfBtnInjected) return;
-            const text = (el.textContent || el.value || '').trim().toLowerCase();
-            const href = (el.getAttribute('href') || '').toLowerCase();
-            const onclick = (el.getAttribute('onclick') || '').toLowerCase();
+            // Wrap in 70% / 30% row container
+            let parentRow = el.parentElement;
+            if (!parentRow || !parentRow.classList.contains('unfugly-hallticket-btn-row')) {
+                const row = document.createElement('div');
+                row.className = 'unfugly-hallticket-btn-row';
+                el.parentNode.insertBefore(row, el);
+                row.appendChild(el);
+                row.appendChild(pdfBtn);
+            } else {
+                parentRow.appendChild(pdfBtn);
+            }
 
-            const isHallTicketLink =
-                text.includes('hall ticket') ||
-                text.includes('hallticket') ||
-                href.includes('studenthallticketinner') ||
-                onclick.includes('studenthallticketinner') ||
-                onclick.includes('hallticket');
+            // Official button takes 70% of the row width
+            el.style.cssText = 'flex: 0 0 calc(70% - 6px) !important; width: calc(70% - 6px) !important; max-width: calc(70% - 6px) !important; box-sizing: border-box !important; text-align: left !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; display: inline-flex !important; align-items: center !important; padding: 8px 12px !important;';
 
-            if (isHallTicketLink) {
-                el.dataset.unfuglyPdfBtnInjected = 'true';
+            // Unfugly button takes 30% of the row width
+            pdfBtn.style.cssText = 'flex: 0 0 calc(30% - 6px) !important; width: calc(30% - 6px) !important; max-width: calc(30% - 6px) !important; height: 38px !important; box-sizing: border-box !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 6px !important; background: #1E88E5 !important; color: #ffffff !important; border: none !important; border-radius: 6px !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer !important; white-space: nowrap !important; box-shadow: 0 2px 6px rgba(30,136,229,0.35) !important; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important; text-decoration: none !important;';
 
-                const pdfBtn = document.createElement('button');
-                pdfBtn.type = 'button';
-                pdfBtn.className = 'unfugly-hallticket-pdf-btn';
-                pdfBtn.title = 'Direct Download Official Hall Ticket PDF';
-                pdfBtn.innerHTML = `
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="7 10 12 15 17 10"/>
-                        <line x1="12" y1="15" x2="12" y2="3"/>
-                    </svg>
-                    <span>Download PDF</span>
-                `;
+            // 1-Click Direct Download logic (no tab opening, no print dialog, pure 1-click download like webapp)
+            pdfBtn.onclick = async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
 
-                pdfBtn.onclick = (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
+                const originalHtml = pdfBtn.innerHTML;
+                try {
+                    pdfBtn.disabled = true;
+                    pdfBtn.style.opacity = '0.8';
+                    pdfBtn.innerHTML = `
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="animation: spin 1s linear infinite;">
+                            <circle cx="12" cy="12" r="10" stroke-dasharray="32" stroke-dashoffset="12"/>
+                        </svg>
+                        <span>Downloading...</span>
+                    `;
 
-                    // Determine target URL
-                    let targetUrl = 'https://sp.srmist.edu.in/srmiststudentportal/students/report/StudentHallticketinner.jsp';
-                    if (el.getAttribute('href') && !el.getAttribute('href').startsWith('javascript:')) {
-                        targetUrl = el.getAttribute('href');
-                    } else if (el.getAttribute('onclick')) {
-                        const m = el.getAttribute('onclick').match(/['"]([^'"]*StudentHallticketinner[^'"]*)['"]/i);
-                        if (m && m[1]) targetUrl = m[1];
+                    const form = document.getElementById('frmStudentHallTicket') || document.querySelector('form[action*="StudentHallticketinner"]');
+                    let bodyParams = '';
+                    let actionUrl = 'https://sp.srmist.edu.in/srmiststudentportal/students/report/StudentHallticketinner.jsp';
+
+                    if (form) {
+                        actionUrl = form.action || actionUrl;
+                        const inputs = {};
+                        form.querySelectorAll('input').forEach(inp => {
+                            if (inp.name) inputs[inp.name] = inp.value || '';
+                        });
+                        bodyParams = new URLSearchParams(inputs).toString();
                     }
 
-                    // Print-friendly background iframe trigger
-                    const iframe = document.createElement('iframe');
-                    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
-                    iframe.src = targetUrl;
-                    iframe.onload = () => {
-                        try {
-                            const style = iframe.contentDocument.createElement('style');
-                            style.textContent = `
-                                @page { size: A4 portrait; margin: 8mm; }
-                                body { margin: 0; background: #fff !important; }
-                                @media print { .no-print, header, footer { display: none !important; } }
-                            `;
-                            iframe.contentDocument.head.appendChild(style);
+                    const response = await fetch(actionUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: bodyParams,
+                        credentials: 'include'
+                    });
 
-                            setTimeout(() => {
-                                iframe.contentWindow.focus();
-                                iframe.contentWindow.print();
-                                setTimeout(() => iframe.remove(), 60000);
-                            }, 350);
-                        } catch (_) {
-                            window.open(targetUrl, '_blank');
-                        }
-                    };
-                    document.body.appendChild(iframe);
-                };
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
 
-                // Insert directly beside the original hyperlink
-                if (el.nextSibling) {
-                    el.parentNode.insertBefore(pdfBtn, el.nextSibling);
-                } else {
-                    el.parentNode.appendChild(pdfBtn);
+                    const blob = await response.blob();
+                    if (!blob || blob.size < 100) {
+                        throw new Error('Downloaded file was empty');
+                    }
+
+                    // Direct browser file download (100% 1-click, exactly like webapp)
+                    const blobUrl = window.URL.createObjectURL(blob);
+                    const tempLink = document.createElement('a');
+                    tempLink.href = blobUrl;
+                    const resolvedNetId = resolveCurrentStudentNetId() || 'student';
+                    tempLink.download = `HallTicket_${resolvedNetId.toUpperCase()}.pdf`;
+                    document.body.appendChild(tempLink);
+                    tempLink.click();
+                    tempLink.remove();
+                    setTimeout(() => window.URL.revokeObjectURL(blobUrl), 15000);
+                } catch (err) {
+                    console.error('[UNFUGLY] Direct 1-click hall ticket download failed, falling back to portal print:', err);
+                    if (typeof window.funPrintHallTicket === 'function') {
+                        window.funPrintHallTicket();
+                    } else {
+                        const form = document.getElementById('frmStudentHallTicket');
+                        if (form) form.submit();
+                    }
+                } finally {
+                    pdfBtn.disabled = false;
+                    pdfBtn.style.opacity = '1';
+                    pdfBtn.innerHTML = originalHtml;
                 }
-            }
+            };
         });
     }
 
@@ -1401,12 +1456,13 @@ function setupHallTicketDownload() {
 
 // =====================================================================
 // 2. Exam Seats Extraction & Persistence
-// Scrapes exam seating details (Hall No, Seat No) whenever opened and available,
-// persists to localStorage['unfuglyData_{netid}'].overrides.exam_seats and
-// localStorage['unfugly_cached_exam_seats'], and syncs to backend database.
+// Scrapes exam seating details (Hall No, Seat No) and persists to localStorage
+// & database via background worker message passing.
 // =====================================================================
 function setupExamSeatsExtraction() {
     function extractAndSync() {
+        if (window.location.href.includes('youLogin.jsp')) return;
+
         const tables = document.querySelectorAll('table');
         const extractedSeats = {};
         let foundSeats = false;
@@ -1458,13 +1514,15 @@ function setupExamSeatsExtraction() {
 
         if (!foundSeats || !Object.keys(extractedSeats).length) return;
 
-        const resolvedNetId = resolveCurrentStudentNetId();
-        if (!resolvedNetId) return;
-        const netIdLower = resolvedNetId.toLowerCase();
+        const netId = resolveCurrentStudentNetId();
+        if (!netId || /^ra\d/i.test(netId)) {
+            // Missing or invalid NetID: DO NOT persist
+            return;
+        }
 
         // 1. Add to localStorage unfuglyData_{netid} under overrides.exam_seats
         try {
-            const dataKey = `unfuglyData_${netIdLower}`;
+            const dataKey = `unfuglyData_${netId}`;
             const existingData = JSON.parse(localStorage.getItem(dataKey) || '{}');
             existingData.overrides = existingData.overrides || {};
             existingData.overrides.exam_seats = existingData.overrides.exam_seats || {};
@@ -1480,10 +1538,10 @@ function setupExamSeatsExtraction() {
             localStorage.setItem(cachedKey, JSON.stringify(existingCache));
         } catch (_) {}
 
-        // 3. Sync to DB by append via background script
+        // 3. Sync to DB via background worker message passing
         chrome.runtime.sendMessage({
             action: 'sync_exam_seats_to_db',
-            netId: resolvedNetId,
+            netId: netId,
             examSeats: extractedSeats
         });
     }
@@ -1496,7 +1554,7 @@ function setupExamSeatsExtraction() {
 // =====================================================================
 // 3. Cookie Capturing & Probing for Extension Auth
 // Captures active Student Portal session cookies on authenticated pages
-// and sends them to background.js for probing and backend auth handshake.
+// and sends them to background worker via message passing.
 // =====================================================================
 function setupSpSessionCapture() {
     if (window.location.href.includes('youLogin.jsp')) return;
@@ -1505,14 +1563,23 @@ function setupSpSessionCapture() {
 
     function capture() {
         if (hasCaptured) return;
+        const isPortalAuth = Boolean(document.querySelector('#accordionSidenav, .sidenav-footer, #StudentProfile, #frmStudentHallTicket'));
+        if (!isPortalAuth) return;
+
         const netId = resolveCurrentStudentNetId();
-        if (netId || document.querySelector('#accordionSidenav, .sidenav-footer')) {
-            hasCaptured = true;
-            chrome.runtime.sendMessage({
-                action: 'capture_and_sync_sp_session',
-                netId: netId || ''
-            });
-        }
+
+        hasCaptured = true;
+        chrome.runtime.sendMessage({
+            action: 'capture_and_sync_sp_session',
+            netId: netId || ''
+        }, (response) => {
+            if (response && response.authenticated && response.netId) {
+                try {
+                    sessionStorage.setItem('unfugly_cached_netid', response.netId);
+                    localStorage.setItem('unfugly_student_netid', response.netId);
+                } catch (_) {}
+            }
+        });
     }
 
     setTimeout(capture, 500);

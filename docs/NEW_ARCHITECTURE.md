@@ -189,7 +189,11 @@ erDiagram
 - `programme_branch`, `school_department`, `section`, `semester`, `profile_image_url`.
 - `encrypted_sp_password`: Combined string formatted as `base64(iv):base64(auth_tag):base64(ciphertext)` for Student Portal credentials (all students).
 - `encrypted_academia_password`: Formatted as `base64(iv):base64(auth_tag):base64(ciphertext)` for Academia credentials (null for batch 2030+).
-- `calendar_feed_token`: Secure random hex token for external `.ics` feeds.
+- `calendar_feed_token`: Secure random hex token for external RFC 5545 `.ics` / WebCal subscription feeds (`/api/v2/calendar/feed/:token.ics`).
+  - **Rate Limiting**: Sliding window rate limit enforced in-memory at strictly **10 sync requests per token per 24 hours** (`HTTP 429 Too Many Requests`) to prevent multi-device piracy and unauthorized link sharing without requiring separate tracking tables.
+  - **Semester Partitioning**: Timetable class schedule VEVENTs (`unfugly-class-...`) are generated strictly for active semester dates (`2026_27_ODD`), while other terms of the academic year only receive Day Order and holiday all-day banners (`unfugly-event-...`), preventing syllabus mismatch in subsequent semesters.
+  - **Zero-Table RFC 5545 Cancellation**: Invalid, revoked, or non-existent tokens return a clean `METHOD:CANCEL` feed to trigger client calendar engines (Apple Calendar, Google Calendar) to purge stale cached events.
+  - **Fast Sync Option**: Supports optional `?prunePast=true` / `?past=false` query parameter to omit past completed classes, dropping event count from ~600 to ~30 for instantaneous ~1s mobile subscription sync.
 - `last_seen_at`: Timestamp updated on webapp/extension activity for dormant account detection.
 
 #### `user_academic_overrides`

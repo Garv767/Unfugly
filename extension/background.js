@@ -69,6 +69,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; // Keep message channel open for async response
   }
 
+  if (request.action === "get_authenticated_session") {
+    chrome.storage.local.get(['unfuglySpSessionValid', 'unfuglyNetId', 'unfuglySpLastCaptured'], (res) => {
+      sendResponse({
+        authenticated: res.unfuglySpSessionValid === true,
+        netId: res.unfuglyNetId || null,
+        lastCaptured: res.unfuglySpLastCaptured || null
+      });
+    });
+    return true;
+  }
+
   if (request.action === "get_sp_cookies") {
     handleGetSpCookies(sendResponse);
     return true;
@@ -173,11 +184,12 @@ async function handleFetchBackend(request, sendResponse) {
     };
 
     const srmCookies = await getCookiesForDomain("srmist.edu.in");
+    const spCookies = await getCookiesForDomain("sp.srmist.edu.in");
     const zohoInCookies = await getCookiesForDomain("zoho.in");
     const zohoComCookies = await getCookiesForDomain("zoho.com");
     
     // Combine and deduplicate by name+domain+path
-    const allCookies = [...srmCookies, ...zohoInCookies, ...zohoComCookies];
+    const allCookies = [...srmCookies, ...spCookies, ...zohoInCookies, ...zohoComCookies];
     const seen = new Set();
     const combined = allCookies.filter(c => {
       const key = `${c.name}@${c.domain}@${c.path}`;
@@ -187,12 +199,16 @@ async function handleFetchBackend(request, sendResponse) {
     });
 
     if (combined.length === 0) {
-      UnfuglyLog.warn('AUTH_01', 'No cookies found! Auth will fail. Are you logged into Academia?');
+      UnfuglyLog.warn('AUTH_01', 'No cookies found! Auth will fail. Are you logged into Academia or Student Portal?');
     }
 
     const options = request.options || {};
     options.headers = options.headers || {};
     options.headers['x-academia-cookies'] = JSON.stringify(combined);
+    const spHeader = combined.filter(c => c.domain.includes('srmist.edu.in')).map(c => `${c.name}=${c.value}`).join('; ');
+    if (spHeader) {
+      options.headers['x-sp-cookies'] = spHeader;
+    }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000); // 12 seconds timeout
@@ -269,64 +285,70 @@ async function handleCaptureAndSyncSpSession(request, sendResponse) {
     });
 
     const cookieHeader = deduped.map(c => `${c.name}=${c.value}`).join('; ');
-    const netId = (request.netId || '').trim().toUpperCase();
+    const netId = (request.netId || '').trim().toLowerCase();
 
-    // Cache cookies in chrome.storage.local
+    // Active session cookies required
+    if (!cookieHeader || !cookieHeader.includes('JSESSIONID')) {
+      chrome.storage.local.set({ unfuglySpSessionValid: false });
+      sendResponse({ success: false, authenticated: false, error: 'No active session cookies' });
+      return;
+    }
+
+    // Cache cookies in chrome.storage.local (exactly like Academia flow)
     chrome.storage.local.set({
       unfuglySpCookies: cookieHeader,
       unfuglySpLastCaptured: Date.now(),
-      unfuglyNetId: netId
+      unfuglyNetId: netId || '',
+      unfuglySpSessionValid: true
     });
-
-    // Probing: Validate session against SP student personal details
-    let probeSuccess = false;
-    try {
-      const probeRes = await fetch('https://sp.srmist.edu.in/srmiststudentportal/students/report/studentPersonalDetails.jsp', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'Origin': 'https://sp.srmist.edu.in',
-          'Referer': 'https://sp.srmist.edu.in/srmiststudentportal/students/template/HRDSystem.jsp'
-        },
-        body: 'iden=17&filter=&hdnFormDetails=1&csrfPreventionSalt='
-      });
-      if (probeRes.ok) {
-        const text = await probeRes.text();
-        if (!text.includes('youLogin.jsp') && text.length > 200) {
-          probeSuccess = true;
-          chrome.storage.local.set({ unfuglySpSessionValid: true, unfuglySpLastProbed: Date.now() });
-        }
-      }
-    } catch (_) {}
 
     // Transmit session to Unfugly backend for extension auth & profile sync
     try {
-      await fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
+      fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-sp-cookies': cookieHeader
         },
         body: JSON.stringify({
-          netId: netId,
+          netId: netId || '',
           cookies: cookieHeader,
-          probeVerified: probeSuccess,
           timestamp: Date.now()
         })
-      });
+      }).catch(() => {});
     } catch (_) {}
 
-    sendResponse({ success: true, probeSuccess, cookieCount: deduped.length });
+    sendResponse({
+      success: true,
+      authenticated: true,
+      netId: netId,
+      cookieCount: deduped.length
+    });
   } catch (err) {
-    sendResponse({ success: false, error: err.message });
+    sendResponse({ success: false, authenticated: false, error: err.message });
   }
 }
 
 async function handleSyncExamSeats(request, sendResponse) {
   try {
-    const { netId, examSeats } = request;
+    const { examSeats } = request;
     if (!examSeats || !Object.keys(examSeats).length) {
       sendResponse({ success: false, error: 'No seats provided' });
+      return;
+    }
+
+    // STRICT AUTHENTICATION GATE:
+    // Only persist data when authenticated!
+    const storage = await chrome.storage.local.get(['unfuglySpSessionValid', 'unfuglyNetId']);
+    const isAuthenticated = storage.unfuglySpSessionValid === true;
+    const netId = (storage.unfuglyNetId || request.netId || '').trim().toLowerCase();
+
+    if (!isAuthenticated || !netId || /^ra\d/i.test(netId)) {
+      sendResponse({
+        success: false,
+        authenticated: false,
+        error: 'Cannot persist exam seats: unauthenticated session'
+      });
       return;
     }
 
@@ -344,13 +366,29 @@ async function handleSyncExamSeats(request, sendResponse) {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        netId: (netId || '').trim().toUpperCase(),
+        netId: netId,
         exam_seats: examSeats
       })
     }).catch(() => {});
 
-    sendResponse({ success: true });
+    sendResponse({ success: true, authenticated: true });
   } catch (err) {
     sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handleGetSpCookies(sendResponse) {
+  try {
+    const session = await chrome.storage.local.get(['unfuglySpSessionValid', 'unfuglyNetId']);
+    if (!session.unfuglySpSessionValid) {
+      sendResponse({ cookies: [], authenticated: false });
+      return;
+    }
+    const srmCookies = await chrome.cookies.getAll({ domain: "srmist.edu.in" });
+    const spCookies = await chrome.cookies.getAll({ domain: "sp.srmist.edu.in" });
+    const combined = [...srmCookies, ...spCookies];
+    sendResponse({ cookies: combined, authenticated: true, netId: session.unfuglyNetId });
+  } catch (err) {
+    sendResponse({ cookies: [], authenticated: false, error: err.message });
   }
 }
