@@ -247,10 +247,25 @@ function setupPinnedSidebar() {
         border: 2px solid #1E88E5 !important;
         border-radius: 10px !important;
         margin: 8px 8px 12px 8px !important;
-        padding: 6px 4px !important;
+        padding: 6px 4px 8px 4px !important;
         box-shadow: 0 4px 14px rgba(30, 136, 229, 0.35) !important;
         box-sizing: border-box !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      }
+      .unfugly-pinned-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 2px 10px 4px 12px;
+        user-select: none;
+      }
+      .unfugly-pinned-title {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: rgba(255, 255, 255, 0.88);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
         background: #1565C0 !important;
@@ -399,7 +414,12 @@ function setupPinnedSidebar() {
       pinnedWrapper = document.createElement('div');
       pinnedWrapper.id = 'unfugly-pinned-wrapper';
       pinnedWrapper.className = 'unfugly-pinned-wrapper';
-      pinnedWrapper.innerHTML = `<div class="unfugly-pinned-list" id="unfugly-pinned-list"></div>`;
+      pinnedWrapper.innerHTML = `
+        <div class="unfugly-pinned-header">
+          <span class="unfugly-pinned-title">Unfugly</span>
+        </div>
+        <div class="unfugly-pinned-list" id="unfugly-pinned-list"></div>
+      `;
     }
 
     let otherWrapper = document.getElementById('unfugly-other-wrapper');
@@ -1133,4 +1153,46 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setupSpStaffFinder);
 } else {
     setupSpStaffFinder();
+}
+
+// =====================================================================
+// Live Sidebar Footer Clock
+// SRM's JSP prints a static server timestamp on page load (e.g. Sat 28-Nov-2026 21:29:31).
+// This function detects the timestamp element in the footer and keeps it ticking live every second.
+// =====================================================================
+function setupLiveSidebarClock() {
+    function tick() {
+        const footer = document.querySelector('.sidenav-footer, footer, #layoutSidenav_nav');
+        if (!footer) return;
+
+        const timeRegex = /([A-Za-z]{3}\s+)?(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(\d{2}:\d{2}:\d{2})/;
+        const walker = document.createTreeWalker(footer, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while ((node = walker.nextNode())) {
+            if (timeRegex.test(node.nodeValue)) {
+                const now = new Date();
+                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const dayName = days[now.getDay()];
+                const dateNum = String(now.getDate()).padStart(2, '0');
+                const monthName = months[now.getMonth()];
+                const year = now.getFullYear();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const formattedTime = `${dayName} ${dateNum}-${monthName}-${year} ${hours}:${minutes}:${seconds}`;
+                node.nodeValue = node.nodeValue.replace(timeRegex, formattedTime);
+                break;
+            }
+        }
+    }
+
+    tick();
+    setInterval(tick, 1000);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupLiveSidebarClock);
+} else {
+    setupLiveSidebarClock();
 }
