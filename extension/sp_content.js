@@ -376,18 +376,24 @@ function setupPinnedSidebar() {
     renderSidebarSections(pinnedIds, customOrder);
   });
 
+  function createDragHandle() {
+    const dragHandle = document.createElement('span');
+    dragHandle.className = 'unfugly-drag-handle';
+    dragHandle.title = 'Drag to reorder or pin/unpin';
+    dragHandle.innerHTML = `
+      <svg width="10" height="14" viewBox="0 0 10 16" fill="currentColor">
+        <circle cx="2.5" cy="3" r="1.5"></circle>
+        <circle cx="7.5" cy="3" r="1.5"></circle>
+        <circle cx="2.5" cy="8" r="1.5"></circle>
+        <circle cx="7.5" cy="8" r="1.5"></circle>
+        <circle cx="2.5" cy="13" r="1.5"></circle>
+        <circle cx="7.5" cy="13" r="1.5"></circle>
+      </svg>
+    `;
+    return dragHandle;
+  }
+
   function renderSidebarSections(pinnedIds, customOrder) {
-    const allLinks = Array.from(accordion.querySelectorAll('a[id^="listId"]'));
-    if (!allLinks.length) return;
-
-    // Cache original portal index for each item so unpinned items stay in natural order
-    allLinks.forEach((link, idx) => {
-      if (!link.dataset.originalIndex) {
-        link.dataset.originalIndex = idx.toString();
-      }
-    });
-
-    // Create container elements if not present
     let pinnedWrapper = document.getElementById('unfugly-pinned-wrapper');
     if (!pinnedWrapper) {
       pinnedWrapper = document.createElement('div');
@@ -404,6 +410,88 @@ function setupPinnedSidebar() {
       otherWrapper.innerHTML = `<div class="unfugly-other-list" id="unfugly-other-list"></div>`;
     }
 
+    const itemMap = new Map();
+
+    // Scan ONLY top-level children of #accordionSidenav (exclude pinned/other wrappers and headings)
+    // Any link nested inside a .collapse or .sidenav-menu-nested belongs to a dropdown group
+    // and must NEVER be queried or flattened into a standalone item!
+    const rawChildren = Array.from(accordion.children).filter(
+      (el) => el !== pinnedWrapper && el !== otherWrapper && !el.classList.contains('sidenav-menu-heading')
+    );
+
+    let portalOrderIndex = 0;
+
+    for (let i = 0; i < rawChildren.length; i++) {
+      const el = rawChildren[i];
+
+      // If already wrapped in unfugly wrapper, retain it
+      if (el.classList.contains('unfugly-nav-item-wrapper')) {
+        const id = el.dataset.listId;
+        if (id) itemMap.set(id, el);
+        continue;
+      }
+
+      // Check if this is a dropdown toggle (Hostel, SAP, etc.)
+      const isDropdownToggle =
+        el.matches('a[data-toggle="collapse"], a[data-bs-toggle="collapse"], a[data-target], a[href^="#collapse"]') ||
+        (el.classList.contains('nav-link') && rawChildren[i + 1]?.classList.contains('collapse'));
+
+      if (isDropdownToggle) {
+        const toggleLink = el;
+        // Group toggleLink with its collapse content container so sub-items stay intact
+        let collapseDiv = rawChildren[i + 1]?.classList.contains('collapse')
+          ? rawChildren[i + 1]
+          : accordion.querySelector(toggleLink.dataset.target || toggleLink.getAttribute('href'));
+
+        if (collapseDiv === rawChildren[i + 1]) {
+          i++; // Skip collapseDiv in loop
+        }
+
+        const groupId =
+          toggleLink.id ||
+          (collapseDiv && collapseDiv.id) ||
+          'group-' + toggleLink.textContent.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'unfugly-nav-item-wrapper unfugly-dropdown-group';
+        wrapper.dataset.listId = groupId;
+        wrapper.dataset.originalIndex = (portalOrderIndex++).toString();
+
+        const row = document.createElement('div');
+        row.className = 'unfugly-item-row';
+        row.appendChild(createDragHandle());
+        row.appendChild(toggleLink);
+        wrapper.appendChild(row);
+
+        if (collapseDiv) {
+          wrapper.appendChild(collapseDiv);
+        }
+
+        setupDragAndDrop(wrapper);
+        itemMap.set(groupId, wrapper);
+      } else if (el.matches('a.nav-link') && !el.closest('.collapse, .sidenav-menu-nested')) {
+        // Standalone top-level link
+        const link = el;
+        const linkId = link.id || 'link-' + portalOrderIndex;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'unfugly-nav-item-wrapper';
+        wrapper.dataset.listId = linkId;
+        wrapper.dataset.originalIndex = (portalOrderIndex++).toString();
+
+        const row = document.createElement('div');
+        row.className = 'unfugly-item-row';
+        row.appendChild(createDragHandle());
+        row.appendChild(link);
+        wrapper.appendChild(row);
+
+        setupDragAndDrop(wrapper);
+        itemMap.set(linkId, wrapper);
+      }
+    }
+
+    if (!itemMap.size) return;
+
     // Place containers at the top of accordion
     if (accordion.firstElementChild !== pinnedWrapper) {
       accordion.insertBefore(pinnedWrapper, accordion.firstChild);
@@ -415,63 +503,23 @@ function setupPinnedSidebar() {
     const pinnedList = document.getElementById('unfugly-pinned-list');
     const otherList = document.getElementById('unfugly-other-list');
 
-    // Create a map of item wrappers
-    const itemMap = new Map();
-    allLinks.forEach((link) => {
-      let wrapper = link.closest('.unfugly-nav-item-wrapper');
-      if (!wrapper) {
-        wrapper = document.createElement('div');
-        wrapper.className = 'unfugly-nav-item-wrapper';
-        wrapper.dataset.listId = link.id;
-        wrapper.dataset.originalIndex = link.dataset.originalIndex || '0';
-        link.parentNode.insertBefore(wrapper, link);
-
-        // Add Drag Handle Affordance on left
-        const dragHandle = document.createElement('span');
-        dragHandle.className = 'unfugly-drag-handle';
-        dragHandle.title = 'Drag to reorder or move';
-        dragHandle.innerHTML = `
-          <svg width="10" height="14" viewBox="0 0 10 16" fill="currentColor">
-            <circle cx="2.5" cy="3" r="1.5"></circle>
-            <circle cx="7.5" cy="3" r="1.5"></circle>
-            <circle cx="2.5" cy="8" r="1.5"></circle>
-            <circle cx="7.5" cy="8" r="1.5"></circle>
-            <circle cx="2.5" cy="13" r="1.5"></circle>
-            <circle cx="7.5" cy="13" r="1.5"></circle>
-          </svg>
-        `;
-        wrapper.appendChild(dragHandle);
-        wrapper.appendChild(link);
-
-        // Add SVG Pin Control Button (NO EMOJIS)
-        const controls = document.createElement('div');
-        controls.className = 'unfugly-item-controls';
-
-        const pinBtn = document.createElement('button');
-        pinBtn.type = 'button';
-        pinBtn.className = 'unfugly-pin-toggle-btn';
-        pinBtn.title = 'Pin / Unpin Tab';
-        pinBtn.innerHTML = `
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="17" x2="12" y2="22"></line>
-            <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path>
-          </svg>
-        `;
-        pinBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          togglePinTab(link.id, wrapper);
-        };
-
-        controls.appendChild(pinBtn);
-        wrapper.appendChild(controls);
-
-        setupDragAndDrop(wrapper);
+    // Make both lists direct drop targets
+    pinnedList.ondragover = (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (draggedItem && draggedItem.parentElement !== pinnedList && pinnedList.children.length === 0) {
+        pinnedList.appendChild(draggedItem);
       }
-      itemMap.set(link.id, wrapper);
-    });
+    };
+    otherList.ondragover = (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (draggedItem && draggedItem.parentElement !== otherList && otherList.children.length === 0) {
+        otherList.appendChild(draggedItem);
+      }
+    };
 
-    // Pinned section order
+    // Determine pinned items in order
     const pinnedOrdered = [];
     if (customOrder && customOrder.length) {
       customOrder.forEach((id) => {
@@ -489,21 +537,14 @@ function setupPinnedSidebar() {
     // Render pinned items
     pinnedOrdered.forEach((id) => {
       const wrapper = itemMap.get(id);
-      if (!wrapper) return;
-      const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
-      if (pinBtn) {
-        pinBtn.classList.add('is-pinned');
-        pinBtn.title = 'Unpin Tab';
-      }
-      pinnedList.appendChild(wrapper);
+      if (wrapper) pinnedList.appendChild(wrapper);
     });
 
-    // Render remaining unpinned items strictly sorted by official portal order
+    // Render unpinned items strictly preserving official portal order
     const unpinnedWrappers = [];
-    allLinks.forEach((link) => {
-      if (!pinnedIds.includes(link.id)) {
-        const wrapper = itemMap.get(link.id);
-        if (wrapper) unpinnedWrappers.push(wrapper);
+    itemMap.forEach((wrapper, id) => {
+      if (!pinnedOrdered.includes(id)) {
+        unpinnedWrappers.push(wrapper);
       }
     });
 
@@ -518,85 +559,13 @@ function setupPinnedSidebar() {
     });
 
     unpinnedWrappers.forEach((wrapper) => {
-      const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
-      if (pinBtn) {
-        pinBtn.classList.remove('is-pinned');
-        pinBtn.title = 'Pin to Top';
-      }
       otherList.appendChild(wrapper);
-    });
-  }
-
-  function togglePinTab(targetId, wrapper) {
-    chrome.storage.local.get(['unfuglySpPinnedTabs', 'unfuglySpSidebarOrder'], (data) => {
-      let pinnedIds = data.unfuglySpPinnedTabs;
-      if (!Array.isArray(pinnedIds)) pinnedIds = [...DEFAULT_PINNED_IDS];
-
-      const pinnedList = document.getElementById('unfugly-pinned-list');
-      const otherList = document.getElementById('unfugly-other-list');
-      if (!pinnedList || !otherList) return;
-
-      const isCurrentlyPinned = pinnedIds.includes(targetId);
-
-      if (isCurrentlyPinned) {
-        // Move to unpinned section with detach animation
-        pinnedIds = pinnedIds.filter((id) => id !== targetId);
-        wrapper.classList.remove('unfugly-anim-attach');
-        wrapper.classList.add('unfugly-anim-detach');
-
-        setTimeout(() => {
-          wrapper.classList.remove('unfugly-anim-detach');
-          // Insert back in natural order strictly using OFFICIAL_PORTAL_ORDER
-          const myId = wrapper.dataset.listId || '';
-          const myOrderIdx = OFFICIAL_PORTAL_ORDER.indexOf(myId) !== -1
-            ? OFFICIAL_PORTAL_ORDER.indexOf(myId)
-            : parseInt(wrapper.dataset.originalIndex || '999', 10);
-
-          const siblings = Array.from(otherList.children);
-          let inserted = false;
-          for (const sib of siblings) {
-            const sibId = sib.dataset.listId || '';
-            const sibOrderIdx = OFFICIAL_PORTAL_ORDER.indexOf(sibId) !== -1
-              ? OFFICIAL_PORTAL_ORDER.indexOf(sibId)
-              : parseInt(sib.dataset.originalIndex || '999', 10);
-            if (sibOrderIdx > myOrderIdx) {
-              otherList.insertBefore(wrapper, sib);
-              inserted = true;
-              break;
-            }
-          }
-          if (!inserted) otherList.appendChild(wrapper);
-
-          const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
-          if (pinBtn) {
-            pinBtn.classList.remove('is-pinned');
-            pinBtn.title = 'Pin to Top';
-          }
-          saveCurrentOrder();
-        }, 150);
-      } else {
-        // Move to pinned section with attach animation
-        pinnedIds.push(targetId);
-        wrapper.classList.remove('unfugly-anim-detach');
-        wrapper.classList.add('unfugly-anim-attach');
-
-        setTimeout(() => {
-          pinnedList.appendChild(wrapper);
-          const pinBtn = wrapper.querySelector('.unfugly-pin-toggle-btn');
-          if (pinBtn) {
-            pinBtn.classList.add('is-pinned');
-            pinBtn.title = 'Unpin Tab';
-          }
-          saveCurrentOrder();
-          setTimeout(() => wrapper.classList.remove('unfugly-anim-attach'), 350);
-        }, 150);
-      }
     });
   }
 
   function saveCurrentOrder() {
     const pinnedList = document.getElementById('unfugly-pinned-list');
-    const pinnedWrappers = pinnedList ? Array.from(pinnedList.querySelectorAll('.unfugly-nav-item-wrapper')) : [];
+    const pinnedWrappers = pinnedList ? Array.from(pinnedList.querySelectorAll(':scope > .unfugly-nav-item-wrapper')) : [];
     const pinnedIds = pinnedWrappers.map((w) => w.dataset.listId).filter(Boolean);
 
     chrome.storage.local.set({
@@ -639,19 +608,6 @@ function setupPinnedSidebar() {
         parent.insertBefore(draggedItem, wrapper);
       } else {
         parent.insertBefore(draggedItem, wrapper.nextSibling);
-      }
-
-      // Check if dragged item switched between pinned and other
-      const pinnedList = document.getElementById('unfugly-pinned-list');
-      const pinBtn = draggedItem.querySelector('.unfugly-pin-toggle-btn');
-      if (pinBtn && pinnedList) {
-        if (draggedItem.parentElement === pinnedList) {
-          pinBtn.classList.add('is-pinned');
-          pinBtn.title = 'Unpin Tab';
-        } else {
-          pinBtn.classList.remove('is-pinned');
-          pinBtn.title = 'Pin to Top';
-        }
       }
     });
   }
@@ -763,26 +719,25 @@ function setupSpCaptchaSolver() {
     style.id = 'unfugly-sp-captcha-styles';
     style.textContent = `
       .unfugly-solved-input {
-        border: 2px solid #00E676 !important;
-        box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.22) !important;
+        border: 1.5px solid #00E676 !important;
+        box-shadow: none !important;
         outline: none !important;
-        transition: all 0.25s ease-in-out !important;
+        transition: border-color 0.2s ease !important;
       }
       .unfugly-solving-input {
-        border: 2px solid rgba(0, 230, 118, 0.5) !important;
-        box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.12) !important;
-        animation: unfuglyPulseGlow 1.4s infinite alternate ease-in-out !important;
-      }
-      @keyframes unfuglyPulseGlow {
-        from { box-shadow: 0 0 0 2px rgba(0, 230, 118, 0.1); }
-        to { box-shadow: 0 0 0 4px rgba(0, 230, 118, 0.35); }
+        border: 1.5px solid rgba(0, 230, 118, 0.5) !important;
+        box-shadow: none !important;
+        outline: none !important;
       }
       .unfugly-captcha-badge-container {
         display: flex;
         align-items: center;
         gap: 8px;
-        margin-top: 6px;
-        margin-bottom: 6px;
+        margin-top: 5px;
+        margin-bottom: 5px;
+        margin-left: 0 !important;
+        padding-left: 0 !important;
+        box-sizing: border-box;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-captcha-badge {
@@ -797,6 +752,7 @@ function setupSpCaptchaSolver() {
         color: #00A854;
         cursor: default;
         user-select: none;
+        margin-left: 0 !important;
         transition: all 0.2s ease;
       }
       .unfugly-captcha-badge:hover {
@@ -826,16 +782,26 @@ function setupSpCaptchaSolver() {
 
   function renderUiReflection(input, solvedText, duration) {
     let container = document.getElementById('unfugly-captcha-reflection');
+    const targetAnchor = input.closest('.input-group') || input;
+
     if (!container) {
       container = document.createElement('div');
       container.id = 'unfugly-captcha-reflection';
       container.className = 'unfugly-captcha-badge-container';
 
-      const parentFormGroup = input.closest('.form-group') || input.parentElement;
-      if (parentFormGroup) {
-        parentFormGroup.appendChild(container);
+      // Insert immediately after input (or input's input-group wrapper)
+      targetAnchor.insertAdjacentElement('afterend', container);
+    }
+
+    // Align padding/left edge to start exactly where input's border starts
+    if (targetAnchor && container.parentElement) {
+      const anchorRect = targetAnchor.getBoundingClientRect();
+      const parentRect = container.parentElement.getBoundingClientRect();
+      const diffX = Math.round(anchorRect.left - parentRect.left);
+      if (diffX > 0) {
+        container.style.paddingLeft = `${diffX}px`;
       } else {
-        input.insertAdjacentElement('afterend', container);
+        container.style.paddingLeft = '0px';
       }
     }
 
