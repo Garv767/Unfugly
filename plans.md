@@ -123,6 +123,10 @@ Status legend:
   > *Status:* Partially Implemented (`[~]`). `manifest.json` and standalone PWA display mode configured; custom in-app install prompt banner and offline service worker pending.
 - [ ] warning in webapp
   > *Status:* Pending (`[ ]`). Session timeout and portal maintenance warning banners.
+- [ ] invite old user again
+  > *Status:* Pending (`[ ]`). Automated re-engagement prompt and referral flow allowing active students to invite previous users back to Unfugly when new semester features or portals go live.
+- [ ] report an issue/bug
+  > *Status:* Pending (`[ ]`). Quick in-app bug and issue reporting modal on all pages with pre-filled route/device context, error traces, and screenshot attachment support.
 - [ ] themes (theme selector & custom aesthetic accents)
   > *Status:* Pending (`[ ]`). Theme customizer allowing custom accent colors (blue, purple, emerald, amber) on dark background.
 - [ ] pyq (previous year question paper bank & exam trend analysis)

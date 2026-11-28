@@ -480,13 +480,13 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                     const cleanCodeUpper = slotCode.split('/')[0].trim().toUpperCase();
                     const mappedCourse = actualCourseData[cleanCodeUpper] || actualCourseData[cleanTitle.toUpperCase()] || null;
 
-                    const hasExplicitClass = slot.hasClass === true || slot.has_class === true;
+                    const hasExplicitClass = slot.hasClass === true;
                     const hasRoom = Boolean(slot.classroom && slot.classroom.trim() !== '' && slot.classroom !== 'TBA');
                     const isKnownCourse = Boolean(mappedCourse) || (cleanTitle !== '' && !cleanTitle.match(/^(?:P\d+|L\d+|E)(?:\/[A-Z0-9]+)?$/i));
                     let isActiveClass = hasExplicitClass || (hasRoom && isKnownCourse) || Boolean(mappedCourse);
 
                     let displayTitle = cleanTitle || slotCode;
-                    let displayRoom = slot.classroom || (isActiveClass ? 'To be Alloted' : '');
+                    let displayRoom = slot.classroom || (isActiveClass ? 'TBA / Online' : '');
                     let displayBg = '#585b5b';
                     let isGrey = !isActiveClass;
                     let isReplaced = false;
@@ -502,6 +502,10 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                         if (mappedCourse) {
                             displayTitle = mappedCourse['Course Title'] || mappedCourse.title || displayTitle;
                             displayRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom || displayRoom;
+                        }
+
+                        if (!displayRoom || displayRoom.trim() === '' || displayRoom.toLowerCase() === 'to be alloted' || displayRoom.toLowerCase() === 'tba' || displayRoom.toLowerCase() === 'null') {
+                            displayRoom = 'TBA / Online';
                         }
 
                         // Truncate title: limit 50, if longer 47 + '...'
@@ -659,13 +663,13 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                       const actualCourseData: Record<string, any> = courseData || {};
                       const mappedCourse = actualCourseData[cleanSlotText] || actualCourseData[cleanTitle.toUpperCase()] || null;
 
-                      const hasExplicitClass = slot.hasClass === true || slot.has_class === true;
+                      const hasExplicitClass = slot.hasClass === true;
                       const hasRoom = Boolean(slot.classroom && slot.classroom.trim() !== '' && slot.classroom !== 'TBA');
                       const isKnownCourse = Boolean(mappedCourse) || (cleanTitle !== '' && !cleanTitle.match(/^(?:P\d+|L\d+|E)(?:\/[A-Z0-9]+)?$/i));
                       const isActiveClass = hasExplicitClass || (hasRoom && isKnownCourse) || Boolean(mappedCourse);
 
                       let displayTitle = cleanTitle || rawSlotText;
-                      let displayRoom = slot.classroom || (isActiveClass ? 'To be Alloted' : '');
+                      let displayRoom = slot.classroom || (isActiveClass ? 'TBA / Online' : '');
                       let displayBg = '#585b5b';
                       let isReplaced = false;
 
@@ -681,25 +685,17 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                               displayTitle = mappedCourse['Course Title'] || mappedCourse.title || displayTitle;
                               displayRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom || displayRoom;
                           }
+                          if (!displayRoom || displayRoom.trim() === '' || displayRoom.toLowerCase() === 'to be alloted' || displayRoom.toLowerCase() === 'tba' || displayRoom.toLowerCase() === 'null') {
+                              displayRoom = 'TBA / Online';
+                          }
                           if (displayTitle.length > 50) {
                               displayTitle = displayTitle.substring(0, 47) + '...';
                           }
 
-                          const upperTitle = displayTitle.toUpperCase();
-                          const upperRoom = (displayRoom || '').toUpperCase();
-                          const isLab = upperRoom.startsWith('CLS') || cleanSlotText.startsWith('P') || upperTitle.includes('PRACTICAL') || upperTitle.includes('LAB');
-                          const isMandatory = upperTitle.includes('ART') || upperTitle.includes('COMMUNITY') || upperTitle.includes('LEM');
-                          const isOptional = upperTitle.includes('OPTIONAL');
-
-                          if (isLab) {
-                              displayBg = '#81c784';
-                          } else if (isMandatory) {
-                              displayBg = '#42a5f5';
-                          } else if (isOptional) {
-                              displayBg = '#F5B041';
-                          } else {
-                              displayBg = (slot.bgColor && slot.bgColor !== '#585b5b' && slot.bgColor !== 'transparent') ? slot.bgColor : '#ffd54f';
-                          }
+                          // Cell color directly from the unified batch timetable
+                          displayBg = (slot.bgColor && slot.bgColor !== '#585b5b' && slot.bgColor !== 'transparent') 
+                              ? slot.bgColor 
+                              : (slot.cellColor && slot.cellColor !== 'transparent' ? slot.cellColor : 'rgb(249, 231, 159)');
                       } else {
                           displayTitle = rawSlotText;
                           displayBg = '#555555';

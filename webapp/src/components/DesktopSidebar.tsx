@@ -56,8 +56,8 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
     }
 
     const handleUpdate = () => loadLocalProfile();
-    window.addEventListener('unfugly_profile_updated', handleUpdate);
-    return () => window.removeEventListener('unfugly_profile_updated', handleUpdate);
+    window.addEventListener('unfuglyProfileUpdated', handleUpdate);
+    return () => window.removeEventListener('unfuglyProfileUpdated', handleUpdate);
   }, [propProfileData]);
 
   const getDayOrderForDate = (date: Date, cal: any) => {

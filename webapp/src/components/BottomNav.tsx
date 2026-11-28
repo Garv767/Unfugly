@@ -45,21 +45,21 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
     };
 
     loadProfile();
-    window.addEventListener('unfugly_profile_updated', loadProfile);
-    return () => window.removeEventListener('unfugly_profile_updated', loadProfile);
+    window.addEventListener('unfuglyProfileUpdated', loadProfile);
+    return () => window.removeEventListener('unfuglyProfileUpdated', loadProfile);
   }, []);
 
   const [activeNavTab, setActiveNavTab] = useState<string>('Timetable');
 
   useEffect(() => {
-    const saved = localStorage.getItem('dashboard_active_tab');
+    const saved = localStorage.getItem('dashboardActiveTab') || localStorage.getItem('dashboard_active_tab');
     if (saved) setActiveNavTab(saved);
 
     const handleActiveTab = (e: any) => {
       if (e.detail) setActiveNavTab(e.detail);
     };
-    window.addEventListener('unfugly_active_tab', handleActiveTab);
-    return () => window.removeEventListener('unfugly_active_tab', handleActiveTab);
+    window.addEventListener('unfuglyActiveTab', handleActiveTab);
+    return () => window.removeEventListener('unfuglyActiveTab', handleActiveTab);
   }, []);
 
   const getDayOrderForDate = (date: Date, calData: any) => {
@@ -96,8 +96,8 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
       router.push(tab.route);
     } else {
       setActiveNavTab(tab.id);
-      localStorage.setItem('dashboard_active_tab', tab.id);
-      window.dispatchEvent(new CustomEvent('unfugly_tab_change', { detail: tab.id }));
+      localStorage.setItem('dashboardActiveTab', tab.id);
+      window.dispatchEvent(new CustomEvent('unfuglyTabChange', { detail: tab.id }));
       if (onTabChange) {
         onTabChange(tab.id);
       } else if (pathname !== '/dashboard') {

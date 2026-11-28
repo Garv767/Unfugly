@@ -485,21 +485,21 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                     }`}
                     style={{ backgroundColor: bg, border: `1px solid ${borderColor}` }}
                   >
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-2xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
-                          {dateStr}
-                        </span>
-                        {isToday && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500 text-black uppercase tracking-wider">
-                            TODAY
-                          </span>
-                        )}
-                      </div>
+                    <div className="flex justify-between items-center mb-1">
+                      <span className={`text-2xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
+                        {dateStr}
+                      </span>
                       <span className={`w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-xs font-bold text-white ${isHoliday ? 'bg-[#d32f2f]' : (isToday ? 'bg-emerald-600' : 'bg-[#1E88E5]')}`}>
                         {dayInfo.dayOrder}
                       </span>
                     </div>
+                    {isToday && (
+                      <div className="flex justify-center my-1">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500 text-black uppercase tracking-wider shadow-sm">
+                          Today
+                        </span>
+                      </div>
+                    )}
                     <div className="text-sm text-[#bbb] flex-grow overflow-hidden text-ellipsis leading-snug">
                       {dayInfo.event !== '-' ? dayInfo.event : ''}
                     </div>
@@ -626,11 +626,16 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                           : 'bg-[#1e1e1e] border-[#333]'
                       }`}
                     >
-                      <div className="flex flex-col items-center min-w-[42px]">
+                      <div className="flex flex-col items-center min-w-[44px]">
                         <span className="text-[11px] text-[#aaa]">{dayInfo.day}</span>
                         <span className={`text-xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
                           {dateStr}
                         </span>
+                        {isToday && (
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500 text-black uppercase tracking-wider mt-0.5 shadow-sm">
+                            Today
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-col flex-grow">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -639,11 +644,6 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                           }`}>
                             {dayInfo.dayOrder}
                           </span>
-                          {isToday && (
-                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500 text-black uppercase tracking-wider">
-                              TODAY
-                            </span>
-                          )}
                         </div>
                         {hasEvent ? (
                           <span className="text-sm text-gray-200">{dayInfo.event}</span>

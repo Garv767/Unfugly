@@ -711,12 +711,11 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
   - Empty slots strictly render `#585b5b` with slot codes (`P6`, `P7`, `E`, `L21`, etc.) centered in muted grey font (`rgb(170,170,170)`).
   - Hover tooltip displays `Slot: ${slotCode}` (without parentheses).
   - Course title character length limit: 50 characters maximum (if longer, truncated to `47 + '...'`).
-  - Subtitle displays `Room: ${displayRoom || 'To be Alloted'}`.
+  - Subtitle displays `Room: ${displayRoom || 'TBA / Online'}` (empty/null rooms display `'TBA / Online'`).
   - Active subject cell background colors:
-    - Lab practicals: `lightgreen`
-    - Mandatory / life skills (`Indian Art Form`, `Community Connect`): `dodgerblue`
-    - Optional classes (`CN Optional`, `ASQL Optional`, `FLA Optional`): `#F5B041`
-    - Theory classes: `rgb(249, 231, 159)` (soft yellow)
+    - Extracted directly from student's official unified batch timetable HTML (`Unified_Time_Table_2025_Batch_1` / `2`).
+    - Empty slots receive `#585b5b` grey background.
+    - User custom edited slots receive `#F5B041` amber highlight.
 - **Universal Desktop Sidebar Persistence (`<DesktopSidebar />`)**:
   - Shared desktop sidebar component maintains consistent profile overview and navigation menu across `/dashboard`, `/profile`, `/gpa`, and `/exams` on laptop/desktop viewports (`hidden lg:flex`).
 - **Mobile Bottom Nav Active Tab Correction (`BottomNav.tsx`)**:

@@ -37,20 +37,20 @@ export default function Dashboard() {
       if (tab) {
           setActiveTab(tab);
       } else {
-          const saved = localStorage.getItem('dashboard_active_tab');
+          const saved = localStorage.getItem('dashboardActiveTab') || localStorage.getItem('dashboard_active_tab');
           if (saved) setActiveTab(saved);
       }
 
       const handleTabEvent = (e: any) => {
           if (e.detail) setActiveTab(e.detail);
       };
-      window.addEventListener('unfugly_tab_change', handleTabEvent);
-      return () => window.removeEventListener('unfugly_tab_change', handleTabEvent);
+      window.addEventListener('unfuglyTabChange', handleTabEvent);
+      return () => window.removeEventListener('unfuglyTabChange', handleTabEvent);
   }, []);
 
   useEffect(() => {
-      localStorage.setItem('dashboard_active_tab', activeTab);
-      window.dispatchEvent(new CustomEvent('unfugly_active_tab', { detail: activeTab }));
+      localStorage.setItem('dashboardActiveTab', activeTab);
+      window.dispatchEvent(new CustomEvent('unfuglyActiveTab', { detail: activeTab }));
   }, [activeTab]);
   const [loading, setLoading] = useState(true);
   const [isBgScraping, setIsBgScraping] = useState(false);
