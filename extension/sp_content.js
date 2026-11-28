@@ -154,18 +154,68 @@ function setupPinnedSidebar() {
     'listId129'   // Academic Calender/Planner
   ];
 
+  // Official portal sequence to strictly preserve unpinned items in natural order
+  const OFFICIAL_PORTAL_ORDER = [
+    'listId1',    // Dashboard
+    'listId17',   // Personal Details
+    'listId69',   // Fee Payment
+    'listId8',    // Grade / Mark & Credit
+    'listId84',   // Scholarship Renewal
+    'listId27',   // Course List
+    'listId24',   // Examination Results
+    'listId9',    // Attendance Details
+    'listId129',  // Academic Calender/Planner
+    'listId142',  // Hostel Management
+    'listId10',   // Timetable
+    'listId14',   // Course Schedule
+    'listId11',   // Course Plan
+    'listId135',  // Faculty Feedback - Phase II
+    'listId13',   // Internal Mark Details
+    'listId12',   // Exam Revaluation Result
+    'listId3',    // Circulars
+    'listId5',    // Summer Term Registration
+    'listId137',  // Subject Registration
+    'listId119',  // Feedback
+    'listId22',   // Online Elective Registration
+    'listId42',   // Exam HallTicket
+    'listId44',   // Application for Graduation
+    'listId46',   // Student Transport Booking
+    'listId49',   // Convocation Registration
+    'listId54',   // Student ID Card
+    'listId60',   // APAAR/ABC Registration
+    'listId57',   // Change of Branch
+    'listId58',   // Hostel Booking
+    'listId59',   // Bio Data
+    'listId61',   // Online Certificate Booking
+    'listId66',   // ABC Details
+    'listId74',   // Student Bonafide Online
+    'listId83',   // Enrollment Form
+    'listId94',   // Online Course Registration
+    'listId95',   // Placement Insight Dashboard
+    'listId99',   // Summer Course Details
+    'listId100',  // Course Registration
+    'listId114',  // NPTEL Credit Transfer
+    'listId116',  // Hostel Onboarding
+    'listId124',  // Fee Installment Booking
+    'listId126',  // Exam Time Table
+    'listId140',  // Course Registration - Choice Based
+    'listId139',  // Course Drop
+    'listId141',  // Course Registration - Fast Track
+    'listId143'   // Credit Transfer for Higher Sem
+  ];
+
   function injectPinnedStyles() {
     if (document.getElementById('unfugly-pinned-sidebar-styles')) return;
     const style = document.createElement('style');
     style.id = 'unfugly-pinned-sidebar-styles';
     style.textContent = `
-      /* Eliminate sidebar hover layout shift */
+      /* Eliminate sidebar hover layout shift with permanent stable scrollbar */
       .sidenav-menu {
         scrollbar-gutter: stable !important;
         overflow-y: scroll !important;
       }
       .sidenav-menu::-webkit-scrollbar {
-        width: 4px !important;
+        width: 5px !important;
       }
       .sidenav-menu::-webkit-scrollbar-track {
         background: transparent !important;
@@ -177,29 +227,41 @@ function setupPinnedSidebar() {
       .sidenav-menu:hover::-webkit-scrollbar-thumb {
         background: rgba(0, 0, 0, 0.28) !important;
       }
+
+      /* Consistent wrapping so full titles remain readable without truncation */
       .sidenav .nav-link,
       .unfugly-nav-item-wrapper .nav-link {
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        padding-right: 36px !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        overflow-wrap: break-word !important;
+        text-overflow: clip !important;
+        line-height: 1.35 !important;
+        padding-top: 7px !important;
+        padding-bottom: 7px !important;
+        padding-right: 32px !important;
       }
 
-      /* Full-Width DodgerBlue Boundary */
+      /* Rounded container filled with DodgerBlue */
       .unfugly-pinned-wrapper {
-        border-top: 2px solid dodgerblue !important;
-        border-bottom: 2px solid dodgerblue !important;
-        box-shadow: 0 0 14px rgba(30, 144, 255, 0.25) !important;
-        margin: 0 0 10px 0 !important;
-        padding: 4px 0 !important;
-        background: rgba(30, 144, 255, 0.04) !important;
-        width: 100% !important;
+        background: rgba(30, 144, 255, 0.12) !important;
+        border: 2px solid dodgerblue !important;
+        border-radius: 10px !important;
+        margin: 8px 8px 12px 8px !important;
+        padding: 6px 0 !important;
+        box-shadow: 0 2px 10px rgba(30, 144, 255, 0.16) !important;
         box-sizing: border-box !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
-        background: rgba(30, 144, 255, 0.08) !important;
-        box-shadow: 0 0 18px rgba(30, 144, 255, 0.45) !important;
+        background: rgba(30, 144, 255, 0.2) !important;
+        box-shadow: 0 0 16px rgba(30, 144, 255, 0.4) !important;
+      }
+      .unfugly-pinned-wrapper .nav-link {
+        color: #1e3a8a !important;
+        font-weight: 500 !important;
+      }
+      .unfugly-pinned-wrapper .nav-link:hover {
+        color: #1d4ed8 !important;
       }
       .unfugly-other-wrapper {
         margin: 0 !important;
@@ -213,7 +275,7 @@ function setupPinnedSidebar() {
         width: 100%;
       }
 
-      /* Navigation Item Wrapper & Drag States */
+      /* Navigation Item Wrapper & Drag Grip Affordance */
       .unfugly-nav-item-wrapper {
         display: flex;
         align-items: center;
@@ -228,9 +290,25 @@ function setupPinnedSidebar() {
       .unfugly-nav-item-wrapper .nav-link {
         flex: 1;
       }
+      .unfugly-drag-handle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px 0 8px;
+        color: #94a3b8;
+        cursor: grab;
+        opacity: 0.65;
+        flex-shrink: 0;
+        transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
+      }
+      .unfugly-nav-item-wrapper:hover .unfugly-drag-handle {
+        opacity: 1;
+        color: #475569;
+        transform: scale(1.1);
+      }
       .unfugly-nav-item-wrapper.is-dragging {
         opacity: 0.35 !important;
-        background: rgba(30, 144, 255, 0.12) !important;
+        background: rgba(30, 144, 255, 0.14) !important;
       }
 
       /* Jiggle Animation during active drag */
@@ -277,7 +355,7 @@ function setupPinnedSidebar() {
         padding: 4px;
         border-radius: 4px;
         color: #94a3b8;
-        opacity: 0.28;
+        opacity: 0.32;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -293,7 +371,7 @@ function setupPinnedSidebar() {
       }
       .unfugly-pin-toggle-btn:hover {
         color: #1e90ff !important;
-        transform: scale(1.25);
+        transform: scale(1.22);
         opacity: 1 !important;
       }
       .unfugly-pin-toggle-btn svg {
@@ -378,6 +456,22 @@ function setupPinnedSidebar() {
         wrapper.dataset.listId = link.id;
         wrapper.dataset.originalIndex = link.dataset.originalIndex || '0';
         link.parentNode.insertBefore(wrapper, link);
+
+        // Add Drag Handle Affordance on left
+        const dragHandle = document.createElement('span');
+        dragHandle.className = 'unfugly-drag-handle';
+        dragHandle.title = 'Drag to reorder or move';
+        dragHandle.innerHTML = `
+          <svg width="10" height="14" viewBox="0 0 10 16" fill="currentColor">
+            <circle cx="2.5" cy="3" r="1.5"></circle>
+            <circle cx="7.5" cy="3" r="1.5"></circle>
+            <circle cx="2.5" cy="8" r="1.5"></circle>
+            <circle cx="7.5" cy="8" r="1.5"></circle>
+            <circle cx="2.5" cy="13" r="1.5"></circle>
+            <circle cx="7.5" cy="13" r="1.5"></circle>
+          </svg>
+        `;
+        wrapper.appendChild(dragHandle);
         wrapper.appendChild(link);
 
         // Add SVG Pin Control Button (NO EMOJIS)
@@ -435,7 +529,7 @@ function setupPinnedSidebar() {
       pinnedList.appendChild(wrapper);
     });
 
-    // Render remaining unpinned items strictly sorted by original portal order
+    // Render remaining unpinned items strictly sorted by official portal order
     const unpinnedWrappers = [];
     allLinks.forEach((link) => {
       if (!pinnedIds.includes(link.id)) {
@@ -445,8 +539,12 @@ function setupPinnedSidebar() {
     });
 
     unpinnedWrappers.sort((a, b) => {
-      const idxA = parseInt(a.dataset.originalIndex || '0', 10);
-      const idxB = parseInt(b.dataset.originalIndex || '0', 10);
+      const idA = a.dataset.listId || '';
+      const idB = b.dataset.listId || '';
+      const orderA = OFFICIAL_PORTAL_ORDER.indexOf(idA);
+      const orderB = OFFICIAL_PORTAL_ORDER.indexOf(idB);
+      const idxA = orderA !== -1 ? orderA : parseInt(a.dataset.originalIndex || '999', 10);
+      const idxB = orderB !== -1 ? orderB : parseInt(b.dataset.originalIndex || '999', 10);
       return idxA - idxB;
     });
 
@@ -479,13 +577,20 @@ function setupPinnedSidebar() {
 
         setTimeout(() => {
           wrapper.classList.remove('unfugly-anim-detach');
-          // Insert back in natural original index order
-          const myOriginalIdx = parseInt(wrapper.dataset.originalIndex || '0', 10);
+          // Insert back in natural order strictly using OFFICIAL_PORTAL_ORDER
+          const myId = wrapper.dataset.listId || '';
+          const myOrderIdx = OFFICIAL_PORTAL_ORDER.indexOf(myId) !== -1
+            ? OFFICIAL_PORTAL_ORDER.indexOf(myId)
+            : parseInt(wrapper.dataset.originalIndex || '999', 10);
+
           const siblings = Array.from(otherList.children);
           let inserted = false;
           for (const sib of siblings) {
-            const sibIdx = parseInt(sib.dataset.originalIndex || '0', 10);
-            if (sibIdx > myOriginalIdx) {
+            const sibId = sib.dataset.listId || '';
+            const sibOrderIdx = OFFICIAL_PORTAL_ORDER.indexOf(sibId) !== -1
+              ? OFFICIAL_PORTAL_ORDER.indexOf(sibId)
+              : parseInt(sib.dataset.originalIndex || '999', 10);
+            if (sibOrderIdx > myOrderIdx) {
               otherList.insertBefore(wrapper, sib);
               inserted = true;
               break;
@@ -707,54 +812,33 @@ function setupSpCaptchaSolver() {
         display: flex;
         align-items: center;
         gap: 8px;
-        margin-top: 7px;
-        margin-bottom: 5px;
+        margin-top: 6px;
+        margin-bottom: 6px;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-captcha-badge {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        background: rgba(15, 23, 42, 0.88);
-        border: 1px solid rgba(0, 230, 118, 0.45);
-        border-radius: 8px;
-        padding: 5px 10px;
+        background: rgba(0, 230, 118, 0.08);
+        border: 1px solid rgba(0, 230, 118, 0.35);
+        border-radius: 6px;
+        padding: 4px 10px;
         font-size: 11.5px;
         font-weight: 600;
-        color: #00E676;
+        color: #00A854;
         cursor: default;
         user-select: none;
-        backdrop-filter: blur(8px);
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 10px rgba(0, 230, 118, 0.18);
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: all 0.2s ease;
       }
       .unfugly-captcha-badge:hover {
+        background: rgba(0, 230, 118, 0.14);
         border-color: #00E676;
-        box-shadow: 0 4px 18px rgba(0, 230, 118, 0.32);
-        transform: translateY(-1px);
-      }
-      .unfugly-badge-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        color: #00E676;
-        letter-spacing: 0.3px;
-      }
-      .unfugly-badge-value {
-        font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-        font-weight: 700;
-        font-size: 13px;
-        letter-spacing: 2px;
-        color: #ffffff;
-        background: rgba(0, 230, 118, 0.16);
-        padding: 2px 7px;
-        border-radius: 5px;
-        border: 1px solid rgba(0, 230, 118, 0.35);
+        color: #008744;
       }
       .unfugly-retry-btn {
         background: transparent;
         border: none;
-        color: #94a3b8;
+        color: #64748b;
         cursor: pointer;
         padding: 4px 6px;
         border-radius: 5px;
@@ -763,7 +847,7 @@ function setupSpCaptchaSolver() {
         transition: all 0.2s ease;
       }
       .unfugly-retry-btn:hover {
-        color: #00E676;
+        color: #00A854;
         background: rgba(0, 230, 118, 0.12);
         transform: rotate(35deg);
       }
@@ -788,13 +872,7 @@ function setupSpCaptchaSolver() {
 
     container.innerHTML = `
       <div class="unfugly-captcha-badge" title="Solved by Unfugly">
-        <span class="unfugly-badge-label">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00E676" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-          Solved by Unfugly
-        </span>
-        <span class="unfugly-badge-value">${solvedText}</span>
+        Solved by Unfugly
       </div>
       <button type="button" class="unfugly-retry-btn" id="unfugly-captcha-re-solve" title="Re-solve captcha">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
