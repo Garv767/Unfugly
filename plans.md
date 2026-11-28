@@ -97,10 +97,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Month grid smoothly collapses into header accordion when scrolling through the date feed.
 - [x] synchronous calendar caching
   > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
-- [x] dynamic calendar feed (.ics subscription)
-  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping, 1-click token reset/revocation, and real-time class schedule mapping for the active semester.
-- [x] calendar anti-sharing honeypot & cache purge (RFC 5545 METHOD:CANCEL)
-  > *Status:* Completed (`[x]`). When a student resets their token or an unauthorized/shared feed is flagged, the server serves `METHOD:CANCEL` with `STATUS:CANCELLED` to force calendar clients (Apple/Google) to purge all cached timetable events, combined with a honeypot warning event directing leech devices to subscribe legitimately.
+- [x] dynamic calendar feed (.ics subscription) & default RFC 5545 cancellation
+  > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping and 1-click token reset. Non-existent or revoked tokens by default return a clean RFC 5545 `METHOD:CANCEL` feed to trigger calendar clients to purge cached events without requiring separate database tables.
 - [ ] calendar feed options: auto-delete past / done classes
   > *Status:* Pending (`[ ]`). Provide configurable options for the calendar subscription feed allowing students to automatically prune or hide classes that have already occurred, keeping device calendars focused strictly on upcoming sessions and reducing calendar clutter.
 - [ ] class reminder notifications (calendar VALARM alarms)
