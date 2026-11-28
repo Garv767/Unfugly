@@ -256,21 +256,21 @@ function setupPinnedSidebar() {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 4px 8px 6px 10px;
+        padding: 4px 10px 4px 12px;
         user-select: none;
       }
       .unfugly-pinned-title {
-        display: inline-flex;
-        align-items: center;
+        display: inline-block;
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: none;
         letter-spacing: 0.3px;
-        color: #60a5fa !important;
-        background: rgba(30, 136, 229, 0.16);
-        border: 1px solid rgba(30, 136, 229, 0.35);
-        padding: 2px 7px;
-        border-radius: 4px;
+        color: #9ca3af !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
