@@ -1,62 +1,205 @@
 # Plans & Feature Checklist
 
-## Webapp & Core Features
-- [ ] dialog box for editing timetable
-- [x] fix predict / prediction fix
-- [x] feedback count fix (single increment enforced per submission)
-- [ ] webapp install (PWA install prompt, manifest, service worker)
-- [ ] warning in webapp
-- [x] edits sync (custom overrides persisted to `user_academic_overrides`)
-- [x] it is automatically logging out on webapp (session longevity & token verification fixed)
-- [ ] tutorial:
-  - [ ] First-time student interactive onboarding walkthrough:
-    - [ ] Step 1: Timetable & Day Order rotation (demonstrating empty slot rendering and hover slot codes)
-    - [ ] Step 2: Attendance skipper/simulator (safe skip calculations, classes to attend)
-    - [ ] Step 3: Exam Timetable & 1-Click PDF Hall Ticket download
-    - [ ] Step 4: SGPA / CGPA Simulator (adjusting semester credits for non-CGPA courses like Community Connect, custom target grades, marks uploaded)
-    - [ ] Step 5: Academic Calendar (today's schedule, mobile accordion folding on scroll)
-  - [x] Developer Tutorial & local dev setup guide documented in `docs/NEW_ARCHITECTURE.md`
-- [x] separate schema documentation:
-  - [x] Documented `user_academic_overrides` (single `user_overrides` record per user holding `{ cgpa, timetable_edits, od_ml, exam_seats }`)
-  - [x] Documented `user_course_registrations` with nested `slot` mappings (`{ "A": { faculty_name, room_no }, "P31-P32-": { faculty_name, room_no } }`)
-  - [x] Strict 0-credit enforcement for Community Connect (`21GNP301L`) and non-CGPA courses
-- [x] dashboard in webapp (Next.js dashboard with timetable, attendance, marks, next exam countdown)
-- [x] 1-click official hall ticket PDF download (Playwright headless Chrome, no portal login redirects)
+Authoritative feature tracker for Unfugly across Webapp, Backend, Extension, and Ecosystem services (Convoy, Campus Marketplace).
+Status legend:
+- `[x]` **Completed**: Fully implemented and verified in code.
+- `[~]` **Partially Implemented**: Partial functionality exists or needs UX/architectural refinement.
+- `[ ]` **Pending / Backlog**: Planned feature, not yet implemented.
+
+---
+
+## 1. Webapp & Core Features
+
+### Timetable & Schedule
+- [~] dialog box for editing timetable
+  > *Status:* Partially Implemented (`[~]`). In-place slot editing exists in Modify mode, but currently uses native browser `window.prompt` dialogs. Needs replacement with a polished, in-app modal dialog box (custom title, room, faculty, slot inputs).
+- [x] timetable default to current Day Order
+  > *Status:* Completed (`[x]`). Auto-resolves current Day Order from cached academic calendar; mobile view defaults directly to the active day index on mount.
+- [x] empty slots rendered in grey
+  > *Status:* Completed (`[x]`). Unscheduled/empty slots rendered in `#585b5b` grey background with muted text.
+- [x] hover shows slot code without brackets
+  > *Status:* Completed (`[x]`). Hover tooltip cleanly displays slot code (e.g. `Slot: A`, `Slot: P31-P32`) without parenthetical duplication.
+- [x] subject length truncation limit
+  > *Status:* Completed (`[x]`). Truncates long course titles to 50 characters (first 47 characters + '...').
+- [x] timetable subject cell background colors
+  > *Status:* Completed (`[x]`). Course slots assigned distinctive palette backgrounds (light green for labs, dodger blue for mandatory non-CGPA, pastel tones for theory).
+- [x] edits sync
+  > *Status:* Completed (`[x]`). Custom timetable slot overrides persisted to backend `/api/v2/user/slots` and stored in `user_academic_overrides.timetable_edits`.
+- [x] timetable header formatting
+  > *Status:* Completed (`[x]`). Cleaned up to `Semester - 5` and `Day Order - 5` with emerald styling; redundant "Semester - Semester 5" and "Day Order - Day 5" stripped.
+
+### Attendance & Skipper
+- [x] attendance skipper & margin calculations
+  > *Status:* Completed (`[x]`). Accurately calculates safe skips (`Can skip: X`) or classes to attend (`Needs: Y`) to maintain the mandatory 75% threshold.
+- [x] prediction fix (AttendancePredict component)
+  > *Status:* Completed (`[x]`). Date-range attendance simulation modal projecting class absences against upcoming calendar dates and recalculating projected percentage.
+- [ ] od/ml for 2030 (manual OD/ML UI entry)
+  > *Status:* Pending (`[ ]`). Backend route (`/api/v2/sync/override`) supports `manual_od`/`manual_ml`, but the webapp UI does not yet provide an interactive modal/toggle for students to log approved OD/ML into predictions.
+
+### Internal Marks
+- [x] component details breakdown
+  > *Status:* Completed (`[x]`). Interactive course info card displays detailed breakdown across tests, cycle tests, surprise tests, and model practicals.
+- [x] border marks color rule
+  > *Status:* Completed (`[x]`). 91/100 and >=90% rendered green, 50-89% yellow (`#FBC02D`), <50% red; 7.5/15 displays as yellow rather than red.
+- [x] theory target final exam predictor
+  > *Status:* Completed (`[x]`). Course info popup calculates exact target marks out of 75 required in semester end examinations for every letter grade (O, A+, A, B+, B, C).
+
+### Exams & Hall Ticket
+- [x] 1-click official hall ticket PDF download
+  > *Status:* Completed (`[x]`). Direct download via `/api/v2/sync/hall-ticket/download` streaming official PDF without student portal login redirects.
 - [x] upcoming exam countdown & next exam card highlight
-- [x] scoped manual refresh per view (`scope=all`, `scope=exams`, `scope=gpa`, `scope=calendar`)
-- [x] auto-renew expired SP sessions via vaulted AES-256-GCM credentials
-- [ ] sp- feedback for 2030
-- [ ] webapp feedback 2030
-- [ ] academia feedback via api
-- [ ] academia feedback via api on webapp- no playwright
-- [ ] pyq (previous year question paper bank & exam trend analysis)
-- [x] calendar (academic calendar with semester selection, today indicator, mobile auto-scroll & accordion folding on scroll)
+  > *Status:* Completed (`[x]`). Dynamic countdown banner ("Next Exam in X Days") and card highlight for the next written paper.
+- [x] true written exam counter
+  > *Status:* Completed (`[x]`). "X Papers Scheduled" counter strictly includes only courses with scheduled written papers, excluding fully internal subjects.
+- [x] "Fully Internal" course badge
+  > *Status:* Completed (`[x]`). Courses without written exams (e.g. Community Connect, Indian Art Form, practicals) display a "Fully Internal" badge and hide TBA Hall/Seat/Time.
+- [x] past exam seats retention
+  > *Status:* Completed (`[x]`). Caches seating history in `localStorage['unfugly_cached_exam_seats']` so yesterday's exam halls and seats remain visible after the official portal flushes them.
+- [x] single top-level status banner
+  > *Status:* Completed (`[x]`). Displays a single consolidated status banner at the top of the exams view instead of repeating status text on each card.
+
+### SGPA & CGPA Simulator
+- [x] auto-fetch previous semester CGPA
+  > *Status:* Completed (`[x]`). Auto-fetched from Student Portal `iden=8` (`studentMarksCredits.jsp`) via backend `gpaRecord` bundle.
+- [x] past semesters accordion
+  > *Status:* Completed (`[x]`). Displays Previous Cumulative Record and collapsible past semester records (Semesters 1-8) alongside projected CGPA.
+- [x] credit adjustments persisted
+  > *Status:* Completed (`[x]`). Non-CGPA delta overrides saved to `user_academic_overrides.cgpa` via `/api/v2/sync/user-overrides`.
+- [x] highest possible grade prediction
+  > *Status:* Completed (`[x]`). Computes maximum achievable grade (`getHighestPossibleGrade`) based on uploaded continuous internal marks.
+- [x] strict 0-credit enforcement for non-CGPA courses
+  > *Status:* Completed (`[x]`). Enforces 0 credits for Community Connect (`21GNP301L`), Indian Art Form (`21LEM301T`), PDM, LEM, CYM, and Yoga.
+- [x] manual 0-credit selection in dropdown
+  > *Status:* Completed (`[x]`). Manual credit override dropdown allows students to explicitly select 0 credits.
+- [x] total marks uploaded display
+  > *Status:* Completed (`[x]`). Each subject card shows total marks uploaded to date (e.g. `Obtained / Max`).
+
+### Academic Calendar
+- [x] academic calendar with semester selector
+  > *Status:* Completed (`[x]`). Dynamically fetches active semester and supports switching semesters with chronological sorting.
+- [x] today indicator in calendar
+  > *Status:* Completed (`[x]`). Highlights current date (`evt-${todayDateStr}`) with accent styling.
+- [x] mobile auto-scroll to today
+  > *Status:* Completed (`[x]`). Automatically centers today's date in view with 1-2 dates visible above and below.
+- [x] folding month accordion on scroll
+  > *Status:* Completed (`[x]`). Month grid smoothly collapses into header accordion when scrolling through the date feed.
+- [x] synchronous calendar caching
+  > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
+- [ ] dynamic calendar feed (.ics subscription)
+  > *Status:* Pending (`[ ]`). Dynamic `.ics` subscription route (`/api/v2/calendar/feed.ics`) with ETag, 304 handling, semester token rotation, and dormant account cutoff (>30 days inactive).
+
+### Student Feedback Automation
+- [x] feedback count fix
+  > *Status:* Completed (`[x]`). Enforces strict single increment (`+1`) per submission.
+- [x] automated Academia feedback (v1 Playwright)
+  > *Status:* Completed (`[x]`). Implemented in webapp feedback UI and `/api/v1/feedback/batch`.
+- [ ] academia feedback via API (no Playwright)
+  > *Status:* Pending (`[ ]`). Reverse-engineer direct HTTP payload to submit Academia feedback in <500ms without headless browser instances.
+- [ ] sp- feedback for 2030 (webapp feedback 2030)
+  > *Status:* Pending (`[ ]`). Reverse-engineer and support Student Portal feedback submission for junior batches (>=2030).
+
+### Navigation, Layout & Onboarding
+- [x] persistent desktop sidebar
+  > *Status:* Completed (`[x]`). Desktop sidebar remains visible across Profile, GPA, and Exams pages.
+- [x] navigation links directly under profile photo
+  > *Status:* Completed (`[x]`). Replaced redundant hamburger menu with direct vertical navigation links under the student avatar.
+- [x] clean mobile bottom nav
+  > *Status:* Completed (`[x]`). Bottom navigation pill displays primary tabs and does not highlight an active tab when navigating to secondary pages (Profile, GPA, Exams).
+- [x] clean student profile details
+  > *Status:* Completed (`[x]`). Profile card shows only Name, Reg No, Program, Semester, Section (e.g. L1), and Day Order; redundant portal labels removed.
+- [x] scoped manual refresh per view
+  > *Status:* Completed (`[x]`). Independent refresh buttons on Calendar (`scope=calendar`), GPA (`scope=gpa`), Exams (`scope=exams`), and Dashboard (`scope=all`).
+- [~] webapp install (PWA install prompt, manifest, service worker)
+  > *Status:* Partially Implemented (`[~]`). `manifest.json` and standalone PWA display mode configured; custom in-app install prompt banner and offline service worker pending.
+- [ ] warning in webapp
+  > *Status:* Pending (`[ ]`). Session timeout and portal maintenance warning banners.
 - [ ] themes (theme selector & custom aesthetic accents)
-- [ ] od/ml for 2030
+  > *Status:* Pending (`[ ]`). Theme customizer allowing custom accent colors (blue, purple, emerald, amber) on dark background.
+- [ ] pyq (previous year question paper bank & exam trend analysis)
+  > *Status:* Pending (`[ ]`). Subject-wise previous year question paper viewer, trend breakdown, and predicted questions.
+- [ ] tutorial (first-time student interactive onboarding walkthrough)
+  > *Status:* Pending (`[ ]`). Multi-step onboarding guide introducing timetable rotation, attendance simulator, 1-click hall ticket, and GPA calculator.
+- [x] developer tutorial & architecture documentation
+  > *Status:* Completed (`[x]`). Documented in `docs/NEW_ARCHITECTURE.md`.
+
+---
+
+## 2. Authentication & Session Management
+
+- [x] 1-step login with NetID + Student Portal password
+  > *Status:* Completed (`[x]`). Single-input login solving portal challenge via local ONNX neural network, verifying with SP, vaulting credentials, and issuing Supabase JIT session.
+- [x] password eye visibility toggle
+  > *Status:* Completed (`[x]`). Eye toggle icon implemented on all password inputs (Unfugly login, SP connect, Academia connect).
+- [x] session longevity adjusted (15-20 days)
+  > *Status:* Completed (`[x]`). Reduced internal JWT session duration from 60 days to 20 days (`expiresIn: '20d'`).
+- [x] auto-renew expired SP sessions via vaulted credentials
+  > *Status:* Completed (`[x]`). Vaulted AES-256-GCM credentials re-authenticate transparently when SP session expires.
+- [x] optional separate password toggle / modal
+  > *Status:* Completed (`[x]`). Login page supports switching between SP login, separate password, and email OTP; Profile page allows setting a separate Unfugly password.
+- [x] secondary Email OTP login option
+  > *Status:* Completed (`[x]`). Passwordless login via official SRM NetID email OTP.
+- [x] senior batch (<=2029) optimistic Academia password check
+  > *Status:* Completed (`[x]`). Attempts background Academia connection using same password without blocking initial login.
+- [x] disconnect / delete portal credentials from vault
+  > *Status:* Completed (`[x]`). Profile settings provide 1-click button to delete and disconnect SP and Academia credentials from vault.
+
+---
+
+## 3. Convoy & Campus Marketplace Auth
+
+- [ ] unified NetID login
+  > *Status:* Pending (`[ ]`). Strictly uses SRM NetID (`gr2383` / `${netId}@srmist.edu.in`), never labeled "Unfugly ID".
+- [ ] zero SP password exposure on Convoy & Marketplace
+  > *Status:* Pending (`[ ]`). Convoy and Marketplace login strictly via Email OTP or separate Unfugly password; official SP password is never entered on these services.
+- [ ] graceful no-password fallback
+  > *Status:* Pending (`[ ]`). If a student attempts password login without having set a separate password, backend returns `NO_PASSWORD_SET` and UI switches to Email OTP.
+- [x] Convoy gender verification (auto-verified if in `profiles`)
+  > *Status:* Completed (`[x]`). Gender is extracted from Student Portal (`iden=17` / `iden=1`) and stored in Supabase `profiles.gender`.
+- [ ] female-only ride SP connect prompt
+  > *Status:* Pending (`[ ]`). If `gender` is missing from DB and a student attempts to host or book a `female_only` ride, prompts student to connect Student Portal to auto-verify gender.
+
+---
+
+## 4. Extension (In-Portal DOM Manipulation)
+
+- [x] no popup window
+  > *Status:* Completed (`[x]`). Operates entirely via in-page content scripts (`sp_content.js`, `content.js`).
+- [x] no separate login for extension
+  > *Status:* Completed (`[x]`). Extension does not ask for credentials; captures active session cookies upon normal login.
+- [x] sends SP cookies to backend for validation
+  > *Status:* Completed (`[x]`). Intercepts SP session cookies (`JSESSIONID`, `TS9dec798a027`) and validates by probing official portal (`iden=17`).
+- [x] live DOM manipulation
+  > *Status:* Completed (`[x]`). In-place DOM enhancements directly on Student Portal and Academia pages.
+- [x] sidebar scroll preservation
+  > *Status:* Completed (`[x]`). Implemented in `extension/sp_content.js` via `sessionStorage` restoring `.sidenav-menu.scrollTop` on `HRDSystem.jsp` reloads.
+- [x] in-browser ONNX CAPTCHA solver
+  > *Status:* Completed (`[x]`). High-speed client-side ONNX solver in extension (`sp_content.js`).
+- [x] no cross-account session contamination
+  > *Status:* Completed (`[x]`). Extension avoids syncing with open webapp tabs to prevent multi-user machine data leaks.
+- [ ] extension SP all imp pages to top re-ordering
+  > *Status:* Pending (`[ ]`). Re-orders Student Portal sidebar navigation to place high-frequency pages (Attendance, Internal Marks, Exam Timetable, Hall Ticket, Calendar) at the top.
+- [ ] option to turn off Unfugly for each page separately
+  > *Status:* Pending (`[ ]`). Discrete in-portal toggle switch allowing students to disable Unfugly enhancements on any specific page.
+- [ ] sync Academia button in SP timetable page
+  > *Status:* Pending (`[ ]`). For senior batches (<=2029), injects a native "Sync Academia" button in the SP timetable page to enter Academia password, validate via API, and save to DB vault.
+- [ ] eCurricula authenticator key sync
+  > *Status:* Pending (`[ ]`). Syncs TOTP authenticator key securely through extension with user verification.
+
+---
+
+## 5. Backend Architecture, Scrapers & Operations
+
+- [x] AES-256-GCM vault service
+  > *Status:* Completed (`[x]`). Implemented in `utils/vault.js` encrypting portal credentials in Supabase `profiles`.
+- [x] pure in-process ONNX neural solver
+  > *Status:* Completed (`[x]`). Standalone Node.js ONNX runtime solver solving SP captchas with zero external dependencies.
+- [x] Cloudflare Worker edge relay
+  > *Status:* Completed (`[x]`). Indian PoP edge relay bypassing SRMIST geo-blocking.
+- [x] reverse-engineered Student Portal endpoints
+  > *Status:* Completed (`[x]`). Mapped all 10 JSP endpoints (`iden=1, 17, 9, 10, 8, 13, 126, 42, 116`) in `sp-migration-plan.md`.
+- [ ] SP timetable scraper for >=2030 (multi-slot parsing)
+  > *Status:* Pending (`[ ]`). Parse multi-slot course registrations (`user_course_registrations`) with split faculty/room mappings.
 - [ ] telemetry and analytics
+  > *Status:* Pending (`[ ]`). Route-level usage metrics and anonymous performance logging.
 - [ ] admin panel
-- [ ] webapp modified auth:
-  - [x] 1-step login with NetID + Student Portal password (auto ONNX CAPTCHA solve + SP probe + profile extract + AES vault + Supabase JIT auth)
-  - [ ] optional "Opt for separate password" toggle/button for users who want a custom Unfugly password
-  - [ ] secondary Email OTP login option for passwordless / portal downtime
-  - [x] senior batch (<=2029) optimistic Academia password check in background (auto vault with 0 prompts)
-  - [ ] settings: option to set separate password if using synced SP/OTP; option to delete/disconnect SP and Academia credentials from vault
-
-## Convoy & Campus Marketplace Auth
-- [ ] unified NetID login: strictly uses SRM NetID (`gr2383` / `${netId}@srmist.edu.in`), never labeled "Unfugly ID"
-- [ ] zero SP password exposure: Convoy and Marketplace never ask for Student Portal password; login uses Email OTP (default) or Unfugly password
-- [ ] graceful no-password fallback: if a user types a password without having created one, backend returns `NO_PASSWORD_SET` and UI smoothly switches to Email OTP or offer to connect SP
-- [x] Convoy gender verification:
-  - [x] if `gender` is already in DB `profiles`, user is already verified (no prompt needed)
-  - [ ] if `gender` is missing from DB and user tries to host/book a `female_only` ride, prompt to connect Student Portal on Unfugly to auto-verify profile and gender from official portal
-
-## Extension
-- [x] no popup: extension has no popup window; runs purely via in-portal scripts
-- [x] no separate login for extension: no credentials typed inside extension; user logs into Student Portal normally
-- [x] sends sp cookies and backend validates by probing actual sp: extension intercepts active SP session cookies (`JSESSIONID`, `TS9dec798a027`) on login and sends to backend; backend probes official `sp.srmist.edu.in` (`iden=17`) to validate NetID and extract profile
-- [x] live dom manipulation: in-place DOM styling and enhancements directly on Student Portal and Academia pages
-- [ ] extension sp all imp pages to top re-ordering: re-orders sidebar navigation to place high-frequency pages (Attendance, Internal Marks, Exam Timetable, Hall Ticket, Calendar) at the top
-- [ ] option to turn off unfugly for each page separately: discrete per-page toggle allowing students to disable Unfugly enhancements on any specific page
-- [ ] sync academia button in sp's tt page where we can ask them to enter password and if success we save it to db vault: for senior batches (<=2029) on Student Portal timetable page, injects a native "Sync Academia" button to enter Academia password, validates it via API, and saves to AES DB vault
-- [ ] ecurricula authenticator key sync - extension via user verification: syncs TOTP authenticator key securely through extension with user verification; no secret leaves local storage unverified
-- [x] no cross-account session contamination: avoids reading or syncing from open webapp tabs to prevent multi-user machine data leaks
+  > *Status:* Pending (`[ ]`). Administrative dashboard to monitor API health, sync failure rates, and portal availability.

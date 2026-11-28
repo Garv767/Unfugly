@@ -532,7 +532,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                         <td 
                            key={sIndex}
                            id={slotId}
-                           title={`Slot: ${tooltipSlot}`}
+                           title={tooltipSlot}
                            className={isReplaced ? 'replaced-slot' : ''}
                            onClick={() => isEditMode ? handleSlotClick(slotId, displayTitle, displayRoom) : null}
                            style={{
