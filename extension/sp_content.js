@@ -260,11 +260,11 @@ function setupPinnedSidebar() {
         user-select: none;
       }
       .unfugly-pinned-title {
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        color: rgba(255, 255, 255, 0.88);
+        text-transform: none;
+        letter-spacing: 0.3px;
+        color: #000000 !important;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
