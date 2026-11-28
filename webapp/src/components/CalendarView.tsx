@@ -305,8 +305,8 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
       {/* Minimap (Months List + Pagination) - Desktop Sidebar */}
       <aside
         className={`
-          ${minimapOpen ? 'flex absolute top-[60px] left-0 w-[250px] shadow-[2px_0_10px_rgba(0,0,0,0.5)] z-50 h-[calc(100vh-60px)] bg-[#333]' : 'hidden'} 
-          lg:flex lg:static lg:w-[260px] xl:w-[300px] lg:bg-[#333] lg:m-4 lg:mr-2 lg:rounded-2xl lg:p-6 lg:h-[calc(100vh-32px)]
+          ${minimapOpen ? 'flex absolute top-[60px] left-0 w-[250px] shadow-[2px_0_10px_rgba(0,0,0,0.5)] z-50 h-[calc(100vh-60px)] bg-[#2a2a2a]' : 'hidden'} 
+          lg:flex lg:static lg:w-[170px] xl:w-[190px] lg:bg-[#2a2a2a] lg:m-4 lg:mr-2 lg:rounded-2xl lg:p-4 lg:h-[calc(100vh-32px)]
           flex-col flex-shrink-0 overflow-y-auto custom-scrollbar border-r border-[#333] lg:border-none
         `}
       >
@@ -385,12 +385,6 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
             ))}
           </div>
         )}
-
-        <div className="mt-auto pt-6 w-full hidden lg:block">
-          <button onClick={onBack} className="w-full text-center px-4 py-3 bg-[#1e1e1e] hover:bg-[#333] border border-[#444] rounded-lg text-sm font-bold transition-colors flex items-center justify-center gap-2 cursor-pointer text-white">
-            ← Back to Dashboard
-          </button>
-        </div>
       </aside>
 
       {/* Main View - matches Desktop Main Content */}
@@ -399,7 +393,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onScroll={handleScroll}
-        className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#121212] lg:rounded-2xl h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar flex flex-col"
+        className="flex-1 p-4 lg:p-6 lg:m-4 lg:ml-2 lg:bg-[#1e1e1e] lg:rounded-2xl h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar flex flex-col min-w-0"
       >
         {loading ? (
           <div className="w-full flex-grow flex flex-col gap-4 animate-pulse mt-4">

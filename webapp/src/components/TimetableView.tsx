@@ -509,30 +509,10 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                             displayTitle = displayTitle.substring(0, 47) + '...';
                         }
 
-                        const upperTitle = displayTitle.toUpperCase();
-                        const upperRoom = (displayRoom || '').toUpperCase();
-                        const isMandatory = upperTitle.includes('ART') || upperTitle.includes('COMMUNITY') || upperTitle.includes('LEM') || cleanCodeUpper.includes('GNP') || cleanCodeUpper.includes('LEM');
-                        const isOptional = upperTitle.includes('OPTIONAL');
-                        const isTheory = upperTitle.includes('PROJECT MANAGEMENT') || 
-                                         cleanCodeUpper.endsWith('T') || 
-                                         cleanCodeUpper.startsWith('21MGO') ||
-                                         mappedCourse?.['Course Type'] === 'Theory' || 
-                                         mappedCourse?.courseType === 'Theory';
-                        const isLab = !isTheory && (
-                            upperRoom.startsWith('CLS418') || 
-                            (upperTitle.includes('NETWORKS') && (upperRoom.startsWith('CLS') || slotCode.toUpperCase().startsWith('P'))) ||
-                            ((slotCode.toUpperCase().startsWith('P')) && (mappedCourse?.['Course Type']?.includes('Lab') || mappedCourse?.['Course Type']?.includes('Practical') || upperTitle.includes('LAB') || upperTitle.includes('PRACTICAL')))
-                        );
-
-                        if (isMandatory) {
-                            displayBg = 'dodgerblue';
-                        } else if (isOptional) {
-                            displayBg = '#F5B041';
-                        } else if (isLab) {
-                            displayBg = 'lightgreen';
-                        } else {
-                            displayBg = (slot.bgColor && slot.bgColor !== '#585b5b' && slot.bgColor !== 'transparent') ? slot.bgColor : 'rgb(249, 231, 159)';
-                        }
+                        // Cell color directly from the unified batch timetable
+                        displayBg = (slot.bgColor && slot.bgColor !== '#585b5b' && slot.bgColor !== 'transparent') 
+                            ? slot.bgColor 
+                            : (slot.cellColor && slot.cellColor !== 'transparent' ? slot.cellColor : 'rgb(249, 231, 159)');
                     } else {
                         // Empty slot
                         displayTitle = slotCode || rawSlotTitle;

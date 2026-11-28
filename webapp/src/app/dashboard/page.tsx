@@ -40,10 +40,17 @@ export default function Dashboard() {
           const saved = localStorage.getItem('dashboard_active_tab');
           if (saved) setActiveTab(saved);
       }
+
+      const handleTabEvent = (e: any) => {
+          if (e.detail) setActiveTab(e.detail);
+      };
+      window.addEventListener('unfugly_tab_change', handleTabEvent);
+      return () => window.removeEventListener('unfugly_tab_change', handleTabEvent);
   }, []);
 
   useEffect(() => {
       localStorage.setItem('dashboard_active_tab', activeTab);
+      window.dispatchEvent(new CustomEvent('unfugly_active_tab', { detail: activeTab }));
   }, [activeTab]);
   const [loading, setLoading] = useState(true);
   const [isBgScraping, setIsBgScraping] = useState(false);

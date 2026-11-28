@@ -29,6 +29,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Cleaned up to `Semester - 5` and `Day Order - 5` with emerald styling; redundant "Semester - Semester 5" and "Day Order - Day 5" stripped.
 - [ ] minor timetable support
   > *Status:* Pending (`[ ]`). Support for minor degree and specialization elective slot mapping, allowing students enrolled in Honors/Minor degree programs to layer their minor course timetable over their primary major schedule.
+- [ ] timetable edits - hide/show doesn't work
+  > *Status:* Pending (`[ ]`). The Hide/Show toggle in TimetableView edit toolbar does not reliably toggle visibility of custom slot modifications in the DOM or restore original slot values.
 
 ### Attendance & Skipper
 - [x] attendance skipper & margin calculations
@@ -47,6 +49,8 @@ Status legend:
   > *Status:* Completed (`[x]`). 91/100 and >=90% rendered green, 50-89% yellow (`#FBC02D`), <50% red; 7.5/15 displays as yellow rather than red.
 - [x] theory target final exam predictor
   > *Status:* Completed (`[x]`). Course info popup calculates exact target marks out of 75 required in semester end examinations for every letter grade (O, A+, A, B+, B, C).
+- [ ] class highest marks
+  > *Status:* Pending (`[ ]`). Scrape and display the highest marks scored across the entire section/class for each internal test component, allowing students to benchmark their performance against the class topper.
 
 ### Exams & Hall Ticket
 - [x] 1-click official hall ticket PDF download

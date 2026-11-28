@@ -49,6 +49,19 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
     return () => window.removeEventListener('unfugly_profile_updated', loadProfile);
   }, []);
 
+  const [activeNavTab, setActiveNavTab] = useState<string>('Timetable');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('dashboard_active_tab');
+    if (saved) setActiveNavTab(saved);
+
+    const handleActiveTab = (e: any) => {
+      if (e.detail) setActiveNavTab(e.detail);
+    };
+    window.addEventListener('unfugly_active_tab', handleActiveTab);
+    return () => window.removeEventListener('unfugly_active_tab', handleActiveTab);
+  }, []);
+
   const getDayOrderForDate = (date: Date, calData: any) => {
       if (!calData) return null;
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,15 +89,20 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
   const resolvedActive = activeTab ||
     (pathname === '/calendar' ? 'Calendar' :
      pathname === '/feedback' ? 'Feedback' : 
-     (isDedicatedPage ? null : 'Timetable'));
+     (isDedicatedPage ? null : activeNavTab));
 
   const handleClick = (tab: typeof tabs[0]) => {
     if (tab.route) {
       router.push(tab.route);
-    } else if (onTabChange) {
-      onTabChange(tab.id);
     } else {
-      router.push(`/dashboard?tab=${tab.id}`);
+      setActiveNavTab(tab.id);
+      localStorage.setItem('dashboard_active_tab', tab.id);
+      window.dispatchEvent(new CustomEvent('unfugly_tab_change', { detail: tab.id }));
+      if (onTabChange) {
+        onTabChange(tab.id);
+      } else if (pathname !== '/dashboard') {
+        router.push(`/dashboard?tab=${tab.id}`);
+      }
     }
   };
 

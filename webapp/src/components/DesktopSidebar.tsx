@@ -157,8 +157,11 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
         </div>
       </div>
 
-      {/* Navigation Options directly under profile picture */}
-      <div className="pt-2 border-t border-[#3a3a3a]">
+      {/* Spacer to anchor options to bottom */}
+      <div className="flex-1" />
+
+      {/* Navigation Options anchored to bottom */}
+      <div className="mt-auto pt-3 border-t border-[#3a3a3a]">
         <div className="grid grid-cols-3 gap-2">
           {navItems.map((item) => {
             const Icon = item.icon;
