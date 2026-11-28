@@ -129,6 +129,7 @@ export default function ProfilePage() {
       const d = await res.json();
       if (res.ok) {
         setPassStatus('Separate password saved successfully!');
+        setAuthProfile((prev: any) => ({ ...prev, hasSeparatePassword: true, has_separate_password: true }));
         setTimeout(() => {
           setShowPassModal(false);
           setPassStatus('');
@@ -267,13 +268,15 @@ export default function ProfilePage() {
                 <ShieldCheck className="w-5 h-5 text-[#1E88E5]" />
                 <h3 className="text-base font-bold text-white">Security & Portal Vault</h3>
               </div>
-              <button
-                onClick={() => setShowPassModal(true)}
-                className="text-xs text-[#1E88E5] hover:underline flex items-center gap-1 font-medium cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>Opt for Separate Password</span>
-              </button>
+              {!(authProfile?.hasSeparatePassword || authProfile?.has_separate_password) && (
+                <button
+                  onClick={() => setShowPassModal(true)}
+                  className="text-xs text-[#1E88E5] hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Opt for Separate Password</span>
+                </button>
+              )}
             </div>
 
             {portalMsg && (

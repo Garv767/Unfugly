@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useMemo } from 'react';
-import { ChevronLeft, Award, TrendingUp, Calculator, Plus, Trash2, RotateCcw, RefreshCw } from 'lucide-react';
+import { ChevronLeft, Award, TrendingUp, Calculator, Plus, Trash2, RotateCcw, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
@@ -46,13 +46,16 @@ function getHighestPossibleGrade(obtained: number, maxUploaded: number): string 
 }
 
 function inferCourseCredit(courseCode: string, explicitCredit?: number | string | null): number {
-  const code = (courseCode || '').toUpperCase();
-  if (code.includes('LEM') || code.includes('GNM') || code.includes('GNP') || code.includes('CYM') || code.includes('PDM') || code.includes('ART') || code.includes('COMMUNITY') || code.includes('YOGA')) {
-    return 0;
-  }
+  // 1. If explicit credit is provided from live Academia data, use it directly (no assuming)
   if (explicitCredit !== undefined && explicitCredit !== null && !isNaN(Number(explicitCredit))) {
     const num = Number(explicitCredit);
     if (num >= 0) return num;
+  }
+
+  const code = (courseCode || '').toUpperCase();
+  // 2. Fallback only when explicit credit is absent
+  if (code.includes('LEM') || code.includes('ART') || code.includes('VALUE EDUCATION') || code.includes('YOGA')) {
+    return 0;
   }
   if (code.endsWith('J')) return 4;
   if (code.startsWith('21MAB') || code.startsWith('18MAB')) return 4;
@@ -88,8 +91,7 @@ function buildCourseItems(rawAttendance: any[], rawMarks: any[]): CourseItem[] {
 
       const courseTitle = c.courseTitle || c.course_title || markObj?.courseTitle || markObj?.CourseTitle || rawCode;
       const upperTitle = courseTitle.toUpperCase();
-      const isZeroCredit = upperCode.includes('LEM') || upperCode.includes('GNM') || upperCode.includes('GNP') || upperCode.includes('CYM') || upperCode.includes('PDM') || upperTitle.includes('ART') || upperTitle.includes('COMMUNITY') || upperTitle.includes('YOGA');
-      const creditRaw = isZeroCredit ? 0 : inferCourseCredit(upperCode, c.credit);
+      const creditRaw = inferCourseCredit(upperCode, c.credit);
 
       const isFullyInternal = creditRaw === 0 || 
                               upperCode.startsWith('21LEM') || 
@@ -142,6 +144,7 @@ export default function GpaPage() {
   });
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [isPastRecordOpen, setIsPastRecordOpen] = useState(false);
   const [pastSemesters, setPastSemesters] = useState<PastSemester[]>([
     { semester: 1, sgpa: '', credits: '', officialCredits: '' },
     { semester: 2, sgpa: '', credits: '', officialCredits: '' },
@@ -440,23 +443,36 @@ export default function GpaPage() {
             </div>
           </div>
 
-          {/* Unified Previous Cumulative & Completed Semesters Record */}
-          <div className="bg-[#1e1e1e] border border-[#333] rounded-xl p-5 shadow-lg space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2d2d2d] pb-3">
+          {/* Unified Previous Cumulative & Completed Semesters Record Accordion (Closed by default) */}
+          <div className="bg-[#1e1e1e] border border-[#333] rounded-xl overflow-hidden shadow-lg transition-all duration-200">
+            <button
+              type="button"
+              onClick={() => setIsPastRecordOpen(!isPastRecordOpen)}
+              className="w-full p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left hover:bg-[#252525]/50 transition-colors cursor-pointer select-none"
+            >
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-[#1E88E5]/10 text-[#64B5F6] border border-[#1E88E5]/20">
+                <div className="p-2 rounded-lg bg-[#1E88E5]/10 text-[#64B5F6] border border-[#1E88E5]/20 shrink-0">
                   <Calculator className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-                    Previous Cumulative Record {completedSemesters.length > 0 ? `(Semesters 1–${completedSemesters.length})` : ''}
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                      Previous Cumulative Record {completedSemesters.length > 0 ? `(Semesters 1–${completedSemesters.length})` : ''}
+                    </h2>
+                    {isPastRecordOpen ? (
+                      <ChevronUp className="w-4 h-4 text-gray-400" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                    )}
+                  </div>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    Cumulative values are auto-computed. Adjust individual semester credits below if any non-CGPA courses are excluded.
+                    {isPastRecordOpen 
+                      ? 'Cumulative values are auto-computed. Adjust individual semester credits below if any non-CGPA courses are excluded.' 
+                      : 'Click to expand and adjust individual semester credits'}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                 <div className="px-3 py-1.5 rounded-lg bg-[#252525] border border-[#3a3a3a] text-right">
                   <span className="text-[10px] text-gray-400 block font-semibold uppercase">Cumulative CGPA</span>
                   <span className="text-sm font-bold text-emerald-400 font-mono">{computedPastSummary.cg} / 10.00</span>
@@ -466,34 +482,38 @@ export default function GpaPage() {
                   <span className="text-sm font-bold text-[#64B5F6] font-mono">{computedPastSummary.totCreds}</span>
                 </div>
               </div>
-            </div>
+            </button>
 
-            {/* Grid of completed semesters only */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1">
-              {completedSemesters.map((sem) => (
-                <div key={sem.semester} className="p-3.5 rounded-xl bg-[#252525] border border-[#3a3a3a] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white">Semester {sem.semester}</span>
-                    <span className="text-xs font-mono font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-400/10 border border-amber-400/20">
-                      {sem.sgpa ? `${sem.sgpa} SGPA` : 'N/A'}
-                    </span>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-gray-400 mb-1 font-medium">Credits Earned (Editable):</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={sem.credits}
-                      onChange={(e) => handleSemesterCreditChange(sem.semester, e.target.value)}
-                      placeholder="Credits"
-                      className="w-full bg-[#121212] border border-[#444] rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-[#1E88E5]"
-                      title="Tweak credit count if any courses are not accounted in CGPA calculation"
-                    />
-                  </div>
+            {/* Grid of completed semesters only (shown when accordion is open) */}
+            {isPastRecordOpen && (
+              <div className="p-4 sm:p-5 pt-0 border-t border-[#2d2d2d] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3">
+                  {completedSemesters.map((sem) => (
+                    <div key={sem.semester} className="p-3.5 rounded-xl bg-[#252525] border border-[#3a3a3a] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">Semester {sem.semester}</span>
+                        <span className="text-xs font-mono font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-400/10 border border-amber-400/20">
+                          {sem.sgpa ? `${sem.sgpa} SGPA` : 'N/A'}
+                        </span>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-gray-400 mb-1 font-medium">Credits Earned (Editable):</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={sem.credits}
+                          onChange={(e) => handleSemesterCreditChange(sem.semester, e.target.value)}
+                          placeholder="Credits"
+                          className="w-full bg-[#121212] border border-[#444] rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-[#1E88E5]"
+                          title="Tweak credit count if any courses are not accounted in CGPA calculation"
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
 
         {/* Current Semester Course List & Grade Selectors */}

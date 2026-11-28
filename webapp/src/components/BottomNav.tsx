@@ -25,8 +25,12 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
   const router = useRouter();
   const [profileData, setProfileData] = useState<any>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState<string>('');
 
   useEffect(() => {
+    const t = localStorage.getItem('unfugly_token') || '';
+    setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
+
     const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
     if (netIdKey) {
       const cachedStr = localStorage.getItem(netIdKey);
@@ -112,13 +116,15 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
             onClick={() => setIsMenuOpen(!isMenuOpen)} 
             className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-[#1E88E5] rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-[#1E88E5]"
           >
-            <img 
-               src={`${API_URL}/api/v2/user/photo?token=${typeof window !== 'undefined' ? localStorage.getItem('unfugly_token') || '' : ''}`} 
-               alt="Profile" 
-               onError={(e) => { e.currentTarget.style.display = 'none'; (e.currentTarget.nextElementSibling as HTMLElement)?.classList.remove('hidden'); }} 
-               className="w-full h-full object-cover object-top" 
-            />
-            <span className="text-white font-bold text-[13px] tracking-wide hidden">
+            {photoUrl ? (
+              <img 
+                 src={photoUrl} 
+                 alt="Profile" 
+                 onError={(e) => { e.currentTarget.style.display = 'none'; (e.currentTarget.nextElementSibling as HTMLElement)?.classList.remove('hidden'); }} 
+                 className="w-full h-full object-cover object-top" 
+              />
+            ) : null}
+            <span className={`text-white font-bold text-[13px] tracking-wide ${photoUrl ? 'hidden' : 'block'}`}>
                {profileData?.name ? profileData.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() : '?'}
             </span>
           </button>
@@ -144,9 +150,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
                  className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
                >
                  <span className="flex items-center gap-3">
-                   <div className="w-7 h-7 rounded-lg bg-[#1E88E5]/20 flex items-center justify-center">
-                     <User className="w-4 h-4 text-[#1E88E5]" />
-                   </div>
+                   <User className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
                    <span>Profile</span>
                  </span>
                  <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
@@ -157,9 +161,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
                  className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
                >
                  <span className="flex items-center gap-3">
-                   <div className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                     <Award className="w-4 h-4 text-amber-400" />
-                   </div>
+                   <Award className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
                    <span>SGPA & CGPA</span>
                  </span>
                  <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
@@ -170,9 +172,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
                  className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
                >
                  <span className="flex items-center gap-3">
-                   <div className="w-7 h-7 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                     <BookOpen className="w-4 h-4 text-purple-400" />
-                   </div>
+                   <BookOpen className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
                    <span>Exam Timetable</span>
                  </span>
                  <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
@@ -182,11 +182,9 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
 
                <button 
                  onClick={handleLogout} 
-                 className="w-full text-left px-3 py-2.5 text-xs font-semibold text-[#ff5252] hover:bg-red-500/15 rounded-xl transition-all flex items-center gap-3 cursor-pointer active:scale-[0.98]"
+                 className="w-full text-left px-3 py-2.5 text-xs font-semibold text-red-400 hover:bg-red-500/15 rounded-xl transition-all flex items-center gap-3 cursor-pointer active:scale-[0.98]"
                >
-                 <div className="w-7 h-7 rounded-lg bg-red-500/20 flex items-center justify-center">
-                   <LogOut className="w-3.5 h-3.5 text-red-400" />
-                 </div>
+                 <LogOut className="w-4 h-4 text-red-400" strokeWidth={1.8} />
                  <span>Logout</span>
                </button>
             </div>

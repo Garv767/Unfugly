@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays } from 'lucide-react';
 
@@ -12,8 +13,23 @@ interface DesktopSidebarProps {
   activePage?: string;
 }
 
+const navItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: CalendarDays, route: '/dashboard' },
+  { id: 'profile',   label: 'Profile',   icon: User,         route: '/profile' },
+  { id: 'gpa',       label: 'GPA',       icon: Award,        route: '/gpa' },
+  { id: 'exams',     label: 'Exams',     icon: BookOpen,     route: '/exams' },
+  { id: 'calendar',  label: 'Calendar',  icon: CalendarRange,route: '/calendar' },
+  { id: 'feedback',  label: 'Feedback',  icon: Rocket,       route: '/feedback' },
+];
+
 export default function DesktopSidebar({ profileData, calendarData, netId, activePage }: DesktopSidebarProps) {
   const router = useRouter();
+  const [photoUrl, setPhotoUrl] = useState<string>('');
+
+  useEffect(() => {
+    const t = localStorage.getItem('unfugly_token') || '';
+    setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
+  }, []);
 
   const getDayOrderForDate = (date: Date, cal: any) => {
     if (!cal) return null;
@@ -96,104 +112,71 @@ export default function DesktopSidebar({ profileData, calendarData, netId, activ
 
       {/* Student Avatar */}
       <div className="flex justify-center mt-6 mb-2">
-        <img
-          src={`${API_URL}/api/v2/user/photo?token=${typeof window !== 'undefined' ? localStorage.getItem('unfugly_token') || '' : ''}`}
-          alt="Profile"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-            (e.currentTarget.nextElementSibling as HTMLElement)?.classList.remove('hidden');
-          }}
-          className="w-[90px] h-[90px] rounded-full border-4 border-[#1E88E5] object-cover object-top shadow-lg"
-        />
-        <div className="hidden w-[90px] h-[90px] rounded-full border-4 border-[#1E88E5] bg-gradient-to-br from-[#1E88E5]/30 to-[#1E88E5]/10 flex items-center justify-center text-3xl font-bold text-[#1E88E5] shadow-lg tracking-wide select-none">
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt="Profile"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+              (e.currentTarget.nextElementSibling as HTMLElement)?.classList.remove('hidden');
+            }}
+            className="w-[90px] h-[90px] rounded-full border-4 border-[#1E88E5] object-cover object-top shadow-lg"
+          />
+        ) : null}
+        <div className={`${photoUrl ? 'hidden' : 'flex'} w-[90px] h-[90px] rounded-full border-4 border-[#1E88E5] bg-gradient-to-br from-[#1E88E5]/30 to-[#1E88E5]/10 items-center justify-center text-3xl font-bold text-[#1E88E5] shadow-lg tracking-wide select-none`}>
           {profileData?.name ? profileData.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() : (netId ? netId.slice(0, 2).toUpperCase() : 'U')}
         </div>
       </div>
 
-      {/* Vertical Navigation Links Directly Under Profile Picture */}
-      <nav className="mt-4 flex-1 flex flex-col gap-1.5">
-        <button
-          onClick={() => router.push('/dashboard')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'dashboard'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <CalendarDays className={`w-4 h-4 ${activePage === 'dashboard' ? 'text-white' : 'text-emerald-400'}`} />
-          <span>Dashboard</span>
-        </button>
+      {/* Spacer to anchor options to bottom */}
+      <div className="flex-1" />
 
-        <button
-          onClick={() => router.push('/profile')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'profile'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <User className={`w-4 h-4 ${activePage === 'profile' ? 'text-white' : 'text-[#64B5F6]'}`} />
-          <span>Profile</span>
-        </button>
+      {/* Anchored Bottom Section: 3*2 (6) Options Grid */}
+      <div className="mt-auto pt-4 border-t border-[#3a3a3a]">
+        <div className="grid grid-cols-3 gap-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => router.push(item.route)}
+                title={item.label}
+                className={`group flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'bg-[#1E88E5] text-white shadow-md'
+                    : 'bg-[#242424] hover:bg-[#333] text-gray-400 hover:text-white border border-[#333]'
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 mb-1 transition-colors ${
+                    isActive ? 'text-white' : 'text-gray-400 group-hover:text-white'
+                  }`}
+                  strokeWidth={isActive ? 2.5 : 1.8}
+                />
+                <span
+                  className={`text-[10px] font-semibold tracking-wide truncate max-w-full ${
+                    isActive ? 'text-white' : 'text-gray-400 group-hover:text-gray-200'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-        <button
-          onClick={() => router.push('/gpa')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'gpa'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <Award className={`w-4 h-4 ${activePage === 'gpa' ? 'text-white' : 'text-amber-400'}`} />
-          <span>SGPA & CGPA</span>
-        </button>
-
-        <button
-          onClick={() => router.push('/exams')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'exams'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <BookOpen className={`w-4 h-4 ${activePage === 'exams' ? 'text-white' : 'text-purple-400'}`} />
-          <span>Exam Timetable</span>
-        </button>
-
-        <button
-          onClick={() => router.push('/calendar')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'calendar'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <CalendarRange className={`w-4 h-4 ${activePage === 'calendar' ? 'text-white' : 'text-[#81C784]'}`} />
-          <span>Academic Calendar</span>
-        </button>
-
-        <button
-          onClick={() => router.push('/feedback')}
-          className={`w-full text-left px-3.5 py-2 text-sm font-medium rounded-xl transition-all flex items-center gap-3 cursor-pointer ${
-            activePage === 'feedback'
-              ? 'bg-[#1E88E5] text-white shadow-md'
-              : 'text-gray-300 hover:bg-[#333] hover:text-white'
-          }`}
-        >
-          <Rocket className={`w-4 h-4 ${activePage === 'feedback' ? 'text-white' : 'text-rose-400'}`} />
-          <span>Feedback</span>
-        </button>
-
-        <div className="mt-auto pt-3 border-t border-[#3a3a3a]">
+        {/* Dedicated Red Logout Button */}
+        <div className="mt-2.5">
           <button
             onClick={handleLogout}
-            className="w-full text-left px-3.5 py-2 text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-xl transition-all flex items-center gap-3 cursor-pointer"
+            className="w-full text-center py-2 px-3 text-xs font-semibold text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer border border-red-500/20"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5 text-red-400" />
             <span>Logout</span>
           </button>
         </div>
-      </nav>
+      </div>
     </aside>
   );
 }
