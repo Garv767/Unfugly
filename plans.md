@@ -29,6 +29,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Cleaned up to `Semester - 5` and `Day Order - 5` with emerald styling; redundant "Semester - Semester 5" and "Day Order - Day 5" stripped.
 - [ ] minor timetable support
   > *Status:* Pending (`[ ]`). Support for minor degree and specialization elective slot mapping, allowing students enrolled in Honors/Minor degree programs to layer their minor course timetable over their primary major schedule.
+- [ ] srm staff finder 1-click lookup
+  > *Status:* In Progress (`[~]`). 1-click faculty name lookup linking to `https://www.srmist.edu.in/staff-finder/?unfugly_faculty=<FacultyName>` with automatic faculty search and details retrieval across Webapp timetable, marks, and attendance views.
 - [ ] timetable edits - hide/show doesn't work
   > *Status:* Pending (`[ ]`). The Hide/Show toggle in TimetableView edit toolbar does not reliably toggle visibility of custom slot modifications in the DOM or restore original slot values.
 
@@ -200,6 +202,8 @@ Status legend:
   > *Status:* Pending (`[ ]`). Discrete in-portal toggle switch allowing students to disable Unfugly enhancements on any specific page.
 - [ ] sync Academia button in SP timetable page
   > *Status:* Pending (`[ ]`). For senior batches (<=2029), injects a native "Sync Academia" button in the SP timetable page to enter Academia password, validate via API, and save to DB vault.
+- [ ] srm staff finder assistant integration
+  > *Status:* In Progress (`[~]`). In-portal extension integration transforming static faculty text columns on Academia and Student Portal into interactive links to `https://www.srmist.edu.in/staff-finder/`, backed by `staffFinderAssistant.js` automated search execution.
 - [ ] eCurricula authenticator key sync
   > *Status:* Pending (`[ ]`). Syncs TOTP authenticator key securely through extension with user verification.
 

@@ -241,27 +241,49 @@ function setupPinnedSidebar() {
         padding-right: 32px !important;
       }
 
-      /* Rounded container filled with DodgerBlue */
+      /* Rounded container filled completely with DodgerBlue */
       .unfugly-pinned-wrapper {
-        background: rgba(30, 144, 255, 0.12) !important;
+        background: dodgerblue !important;
         border: 2px solid dodgerblue !important;
         border-radius: 10px !important;
         margin: 8px 8px 12px 8px !important;
-        padding: 6px 0 !important;
-        box-shadow: 0 2px 10px rgba(30, 144, 255, 0.16) !important;
+        padding: 6px 4px !important;
+        box-shadow: 0 4px 14px rgba(30, 144, 255, 0.35) !important;
         box-sizing: border-box !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
-        background: rgba(30, 144, 255, 0.2) !important;
-        box-shadow: 0 0 16px rgba(30, 144, 255, 0.4) !important;
+        background: #187bcd !important;
+        box-shadow: 0 0 18px rgba(30, 144, 255, 0.75) !important;
       }
       .unfugly-pinned-wrapper .nav-link {
-        color: #1e3a8a !important;
-        font-weight: 500 !important;
+        color: #ffffff !important;
+        font-weight: 600 !important;
       }
       .unfugly-pinned-wrapper .nav-link:hover {
-        color: #1d4ed8 !important;
+        color: #f0f9ff !important;
+      }
+      .unfugly-pinned-wrapper .unfugly-drag-handle {
+        color: rgba(255, 255, 255, 0.8) !important;
+      }
+      .unfugly-pinned-wrapper .unfugly-item-row:hover {
+        background: rgba(255, 255, 255, 0.16) !important;
+        border-radius: 6px !important;
+      }
+      .unfugly-pinned-wrapper .nav-link .nav-link-icon,
+      .unfugly-pinned-wrapper .nav-link i,
+      .unfugly-pinned-wrapper .nav-link svg {
+        color: #ffffff !important;
+        fill: currentColor !important;
+      }
+      .unfugly-pinned-wrapper .collapse .nav-link {
+        color: #ffffff !important;
+        opacity: 0.9 !important;
+        padding-left: 28px !important;
+      }
+      .unfugly-pinned-wrapper .collapse .nav-link:hover {
+        opacity: 1 !important;
+        background: rgba(255, 255, 255, 0.14) !important;
       }
       .unfugly-other-wrapper {
         margin: 0 !important;
@@ -277,17 +299,21 @@ function setupPinnedSidebar() {
 
       /* Navigation Item Wrapper & Drag Grip Affordance */
       .unfugly-nav-item-wrapper {
-        display: flex;
-        align-items: center;
+        display: block;
         position: relative;
-        cursor: grab;
         user-select: none;
         transition: transform 0.18s ease, opacity 0.18s ease, background-color 0.15s ease;
       }
-      .unfugly-nav-item-wrapper:active {
+      .unfugly-item-row {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        cursor: grab;
+      }
+      .unfugly-item-row:active {
         cursor: grabbing;
       }
-      .unfugly-nav-item-wrapper .nav-link {
+      .unfugly-item-row .nav-link {
         flex: 1;
       }
       .unfugly-drag-handle {
@@ -308,7 +334,6 @@ function setupPinnedSidebar() {
       }
       .unfugly-nav-item-wrapper.is-dragging {
         opacity: 0.35 !important;
-        background: rgba(30, 144, 255, 0.14) !important;
       }
 
       /* Jiggle Animation during active drag */
@@ -320,62 +345,6 @@ function setupPinnedSidebar() {
       }
       .unfugly-dragging-active .unfugly-nav-item-wrapper:not(.is-dragging) {
         animation: unfuglyJiggle 0.2s infinite ease-in-out;
-      }
-
-      /* Attach & Detach Transitions */
-      @keyframes unfuglyAttach {
-        0% { transform: scale(0.92); opacity: 0.4; }
-        50% { transform: scale(1.03); box-shadow: 0 0 16px rgba(30, 144, 255, 0.5); }
-        100% { transform: scale(1); opacity: 1; box-shadow: none; }
-      }
-      @keyframes unfuglyDetach {
-        0% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(0.94); opacity: 0.5; }
-        100% { transform: scale(1); opacity: 1; }
-      }
-      .unfugly-anim-attach {
-        animation: unfuglyAttach 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-      }
-      .unfugly-anim-detach {
-        animation: unfuglyDetach 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
-      }
-
-      /* Clean SVG Pin Toggle Button */
-      .unfugly-item-controls {
-        position: absolute;
-        right: 8px;
-        display: flex;
-        align-items: center;
-        z-index: 2;
-      }
-      .unfugly-pin-toggle-btn {
-        background: transparent;
-        border: none;
-        cursor: pointer;
-        padding: 4px;
-        border-radius: 4px;
-        color: #94a3b8;
-        opacity: 0.32;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
-      }
-      .unfugly-nav-item-wrapper:hover .unfugly-pin-toggle-btn,
-      .unfugly-pin-toggle-btn.is-pinned {
-        opacity: 1;
-      }
-      .unfugly-pin-toggle-btn.is-pinned {
-        color: #1e90ff !important;
-        filter: drop-shadow(0 0 4px rgba(30, 144, 255, 0.7));
-      }
-      .unfugly-pin-toggle-btn:hover {
-        color: #1e90ff !important;
-        transform: scale(1.22);
-        opacity: 1 !important;
-      }
-      .unfugly-pin-toggle-btn svg {
-        pointer-events: none;
       }
 
       /* Drop indicator line */
@@ -1092,3 +1061,105 @@ function setupSpCaptchaSolver() {
 
 setupSpCaptchaSolver();
 
+
+// =====================================================================
+// SRM Staff Finder 1-Click Lookup Integration
+// Automatically transforms static faculty columns and badges across
+// Student Portal pages (Timetable, Course List, Marks, Attendance)
+// into interactive 1-click links opening SRM Staff Finder.
+// =====================================================================
+
+function convertFacultyNameToUrl(facultyName) {
+    if (!facultyName) return null;
+    const trimmed = facultyName.trim();
+    if (
+        !trimmed || 
+        trimmed === 'N/A' || 
+        trimmed === 'TBA' || 
+        trimmed === '—' || 
+        trimmed === '-' || 
+        trimmed.toLowerCase() === 'to be alloted' ||
+        trimmed.toLowerCase() === 'to be allotted' ||
+        trimmed.toLowerCase() === 'staff'
+    ) {
+        return null;
+    }
+
+    // 1. Remove trailing IDs and brackets (e.g. "Name (12345)" or "Name - 103241")
+    let cleaned = trimmed.replace(/\s*\(?\d+\)?.*$/, '').trim();
+
+    // 2. Separate glued camelCase names (e.g. "Manoj KumarRana" -> "Manoj Kumar Rana")
+    cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2');
+
+    // 3. Remove common honorifics/titles at the beginning (case-insensitive)
+    cleaned = cleaned.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '').trim();
+
+    if (!cleaned) return null;
+
+    return `https://www.srmist.edu.in/staff-finder/?unfugly_faculty=${encodeURIComponent(cleaned)}`;
+}
+
+function injectStaffFinderLinks() {
+    const tables = document.querySelectorAll('table');
+    tables.forEach(table => {
+        const headerCells = table.querySelectorAll('thead th, thead td, tr:first-child th, tr:first-child td');
+        const facultyColIndices = [];
+
+        headerCells.forEach((cell, idx) => {
+            const text = (cell.textContent || '').trim().toLowerCase();
+            if (
+                text.includes('faculty') || 
+                text.includes('staff') || 
+                text.includes('teacher') || 
+                text.includes('instructor')
+            ) {
+                facultyColIndices.push(idx);
+            }
+        });
+
+        if (facultyColIndices.length === 0) return;
+
+        const rows = table.querySelectorAll('tbody tr, tr:not(:first-child)');
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            facultyColIndices.forEach(colIdx => {
+                if (cells.length > colIdx) {
+                    const td = cells[colIdx];
+                    if (td.dataset.unfuglyStaffLinked) return;
+                    
+                    const rawText = td.textContent.trim();
+                    if (!rawText || td.querySelector('a')) return;
+
+                    const url = convertFacultyNameToUrl(rawText);
+                    if (url) {
+                        td.dataset.unfuglyStaffLinked = 'true';
+                        td.innerHTML = `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#1e88e5;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:3px;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'" title="Look up ${rawText} on SRM Staff Finder">${rawText} <svg style="display:inline-block;vertical-align:middle;opacity:0.7;" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>`;
+                    }
+                }
+            });
+        });
+    });
+}
+
+function setupSpStaffFinder() {
+    injectStaffFinderLinks();
+    const observer = new MutationObserver((mutations) => {
+        let hasNewNodes = false;
+        for (const m of mutations) {
+            if (m.addedNodes.length > 0) {
+                hasNewNodes = true;
+                break;
+            }
+        }
+        if (hasNewNodes) {
+            injectStaffFinderLinks();
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupSpStaffFinder);
+} else {
+    setupSpStaffFinder();
+}

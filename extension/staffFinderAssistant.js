@@ -38,17 +38,65 @@
     
     if (faculty) {
         console.log(`[Unfugly] Auto-populating staff finder search for: "${faculty}"`);
+        
+        // Show non-intrusive indicator
+        const badge = document.createElement('div');
+        badge.id = 'unfugly-staff-finder-indicator';
+        badge.style.cssText = `
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: rgba(18, 18, 24, 0.95);
+            border: 1px solid rgba(30, 144, 255, 0.4);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            z-index: 999999;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: fadeIn 0.2s ease-out;
+        `;
+        badge.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1E90FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Unfugly: Auto-searching for <b>${faculty}</b>...</span>
+        `;
+        document.body.appendChild(badge);
+
         waitForElement('input[name="faculty"]')
             .then(input => {
-                input.value = faculty;
-                return waitForElement('button.submit_button');
-            })
-            .then(btn => {
-                console.log(`[Unfugly] Auto-submitting staff finder search...`);
-                btn.click();
+                const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+                if (nativeInputValueSetter) {
+                    nativeInputValueSetter.call(input, faculty);
+                } else {
+                    input.value = faculty;
+                }
+
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+
+                // Find submit button with fallbacks
+                const submitBtn = document.querySelector('button.submit_button, input[type="submit"], button[type="submit"]');
+                if (submitBtn) {
+                    console.log(`[Unfugly] Auto-submitting staff finder search...`);
+                    submitBtn.click();
+                } else if (input.form) {
+                    input.form.submit();
+                }
+
+                setTimeout(() => {
+                    badge.style.opacity = '0';
+                    badge.style.transition = 'opacity 0.5s ease-out';
+                    setTimeout(() => badge.remove(), 500);
+                }, 3000);
             })
             .catch(err => {
                 console.warn(err.message);
+                badge.innerHTML = `<span>Unfugly: Could not auto-search (${err.message})</span>`;
+                setTimeout(() => badge.remove(), 4000);
             });
     }
 })();

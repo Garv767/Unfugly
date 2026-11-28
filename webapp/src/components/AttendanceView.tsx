@@ -3,6 +3,7 @@
 import AttendancePredict from './AttendancePredict';
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
+import { convertFacultyNameToUrl } from '@/utils/staffFinder';
 
 export default function AttendanceView({ data, isBgScraping }: { data: any, isBgScraping: boolean }) {
   const [isMobile, setIsMobile] = useState(false);
@@ -82,7 +83,30 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
               <div key={i} className="rounded-xl p-4 shadow-lg flex flex-col justify-between" style={{ backgroundColor: bgColor, border: `1px solid ${borderColor}` }}>
                  <div className="flex justify-between items-start mb-2">
                     <div className="flex-1 pr-2">
-                       <div className="text-[11px] text-gray-400 mb-1">{item.courseCode}</div>
+                       <div className="text-[11px] text-gray-400 mb-1 flex items-center justify-between">
+                          <span>{item.courseCode}</span>
+                          {(() => {
+                             if (!data?.courseData) return null;
+                             const actualCourseData = data.courseData.slotToCourse || data.courseData;
+                             const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === item.courseCode || c.courseCode === item.courseCode));
+                             const facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                             if (!facultyName) return null;
+                             const staffUrl = convertFacultyNameToUrl(facultyName);
+                             if (!staffUrl) return <span className="text-[10px] text-gray-400">{facultyName}</span>;
+                             return (
+                                <a 
+                                   href={staffUrl} 
+                                   target="_blank" 
+                                   rel="noopener noreferrer" 
+                                   className="text-[10px] text-[#64b5f6] hover:text-[#90caf9] hover:underline inline-flex items-center gap-0.5 truncate max-w-[140px]"
+                                   title={`Look up ${facultyName} on SRM Staff Finder`}
+                                >
+                                   <span className="truncate">{facultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                   <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                </a>
+                             );
+                          })()}
+                       </div>
                        <h3 className="font-bold text-white text-[14px] leading-tight mb-3" title={item.courseTitle}>
                           {item.courseTitle}
                        </h3>

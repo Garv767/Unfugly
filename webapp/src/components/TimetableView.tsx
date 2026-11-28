@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas';
 import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
+import { convertFacultyNameToUrl } from '@/utils/staffFinder';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -118,6 +119,14 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
   const [isEditMode, setIsEditMode] = useState(false);
   const [viewState, setViewState] = useState<'hide' | 'show' | 'modify'>('show');
   const [isMobile, setIsMobile] = useState(false);
+  const [selectedSlotDetails, setSelectedSlotDetails] = useState<{
+    slotCode: string;
+    courseTitle: string;
+    room?: string;
+    facultyName?: string | null;
+    staffUrl?: string | null;
+    courseCode?: string;
+  } | null>(null);
 
   useEffect(() => {
      setIsMobile(window.innerWidth < 1024);
@@ -530,14 +539,30 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
 
                     // Hover shows clean slot name without brackets (a,b,c,d)
                     const tooltipSlot = (slotCode || cleanTitle).replace(/\s*\([^)]*\)/g, '').trim();
+                    const facultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
+                    const staffUrl = convertFacultyNameToUrl(facultyName);
+                    const tooltipText = `${tooltipSlot}${displayTitle ? ` • ${displayTitle}` : ''}${facultyName ? ` • Faculty: ${facultyName}` : ''}${displayRoom ? ` • ${displayRoom}` : ''}`;
 
                     return (
                         <td 
                            key={sIndex}
                            id={slotId}
-                           title={tooltipSlot}
+                           title={tooltipText}
                            className={isReplaced ? 'replaced-slot' : ''}
-                           onClick={() => isEditMode ? handleSlotClick(slotId, displayTitle, displayRoom) : null}
+                           onClick={() => {
+                               if (isEditMode) {
+                                   handleSlotClick(slotId, displayTitle, displayRoom);
+                               } else if (isActiveClass) {
+                                   setSelectedSlotDetails({
+                                       slotCode: tooltipSlot,
+                                       courseTitle: displayTitle,
+                                       room: displayRoom,
+                                       facultyName,
+                                       staffUrl,
+                                       courseCode: mappedCourse?.['Course Code'] || mappedCourse?.courseCode
+                                   });
+                               }
+                           }}
                            style={{
                               backgroundColor: displayBg,
                               padding: '8px 5px',
@@ -546,7 +571,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                               whiteSpace: 'normal',
                               borderRadius: '3px',
                               position: 'relative',
-                              cursor: isEditMode ? 'pointer' : 'default',
+                              cursor: isEditMode || isActiveClass ? 'pointer' : 'default',
                               transition: 'all 0.2s ease-in-out',
                               color: isGrey ? 'rgb(170,170,170)' : 'inherit'
                            }}
@@ -728,6 +753,9 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                           );
                       }
 
+                      const mobileFacultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
+                      const mobileStaffUrl = convertFacultyNameToUrl(mobileFacultyName);
+
                       return (
                           <div 
                              key={idx} 
@@ -752,7 +780,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                                  <div className="text-xs font-medium px-2 py-1 bg-[#333] rounded text-gray-300 shrink-0">{timeHeader}</div>
                              </div>
                              
-                             <div className="flex items-center gap-2 mt-auto pt-2">
+                             <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
                                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: `${displayBg}22`, color: displayBg }}>
                                      {cleanSlotText || rawSlotText || slotId}
                                  </span>
@@ -762,6 +790,25 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                                          {String(displayRoom).replace('Room:', '').trim()}
                                      </span>
                                  )}
+                                 {mobileFacultyName && mobileStaffUrl ? (
+                                     <a 
+                                         href={mobileStaffUrl}
+                                         target="_blank"
+                                         rel="noopener noreferrer"
+                                         className="text-xs text-[#64b5f6] hover:text-[#90caf9] hover:underline flex items-center gap-1 ml-auto"
+                                         title={`Look up ${mobileFacultyName} on SRM Staff Finder`}
+                                         onClick={(e) => e.stopPropagation()}
+                                     >
+                                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                         <span className="truncate max-w-[130px]">{mobileFacultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                         <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                                     </a>
+                                 ) : mobileFacultyName ? (
+                                     <span className="text-xs text-gray-400 flex items-center gap-1 ml-auto">
+                                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                         <span className="truncate max-w-[130px]">{mobileFacultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                     </span>
+                                 ) : null}
                              </div>
                           </div>
                       );
@@ -815,6 +862,69 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
       </div>
 
       {renderMobileTable()}
+
+      {selectedSlotDetails && (
+        <div 
+           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+           onClick={() => setSelectedSlotDetails(null)}
+        >
+           <div 
+              className="bg-[#1a1d24] border border-white/10 rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+           >
+              <div className="flex justify-between items-start gap-3">
+                 <div>
+                    <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                       Slot {selectedSlotDetails.slotCode}
+                    </span>
+                    <h3 className="text-base font-bold text-white mt-2 leading-snug">
+                       {selectedSlotDetails.courseTitle}
+                    </h3>
+                    {selectedSlotDetails.courseCode && (
+                       <p className="text-xs text-gray-400 font-mono mt-0.5">
+                          {selectedSlotDetails.courseCode}
+                       </p>
+                    )}
+                 </div>
+                 <button 
+                    onClick={() => setSelectedSlotDetails(null)}
+                    className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition"
+                 >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                 </button>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-white/5 text-sm">
+                 {selectedSlotDetails.room && (
+                    <div className="flex justify-between py-1 border-b border-white/5 text-gray-300">
+                       <span className="text-gray-400 text-xs">Classroom</span>
+                       <span className="font-semibold text-white text-xs">{selectedSlotDetails.room}</span>
+                    </div>
+                 )}
+                 {selectedSlotDetails.facultyName && (
+                    <div className="flex flex-col gap-1.5 py-1 text-gray-300">
+                       <div className="flex justify-between items-center">
+                          <span className="text-gray-400 text-xs">Faculty</span>
+                          <span className="font-semibold text-white text-xs">{selectedSlotDetails.facultyName}</span>
+                       </div>
+                       {selectedSlotDetails.staffUrl && (
+                          <a 
+                             href={selectedSlotDetails.staffUrl}
+                             target="_blank"
+                             rel="noopener noreferrer"
+                             className="mt-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-400 text-xs font-semibold transition"
+                          >
+                             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                             <span>Look up on SRM Staff Finder</span>
+                             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                          </a>
+                       )}
+                    </div>
+                 )}
+              </div>
+           </div>
+        </div>
+      )}
     </div>
   );
 }

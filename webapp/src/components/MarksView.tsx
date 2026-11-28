@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Lock, FileText, X } from 'lucide-react';
+import { Lock, FileText, X, ExternalLink } from 'lucide-react';
+import { convertFacultyNameToUrl } from '@/utils/staffFinder';
 
 export default function MarksView({ data, isBgScraping }: { data: any, isBgScraping: boolean }) {
   const [hoveredCardIndex, setHoveredCardIndex] = useState<number | null>(null);
@@ -109,12 +110,27 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                 const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === courseCode || c.courseCode === courseCode));
                                 return c ? (c.Credit ?? c.credits ?? 'N/A') : 'N/A';
                              })()}</b></span><br/>
-                             <span className="text-[0.85em] text-[#eee]">Faculty: <span className="text-[#64b5f6] hover:underline cursor-pointer">{(() => {
-                                if (!data.courseData) return 'N/A';
+                             <span className="text-[0.85em] text-[#eee]">Faculty: {(() => {
+                                if (!data.courseData) return <span className="text-gray-400">N/A</span>;
                                 const actualCourseData = data.courseData.slotToCourse || data.courseData;
                                 const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === courseCode || c.courseCode === courseCode));
-                                return c ? (c['Faculty Name'] || c.facultyName || 'N/A') : 'N/A';
-                             })()}</span></span><br/>
+                                const facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                                if (!facultyName) return <span className="text-gray-400">N/A</span>;
+                                const staffUrl = convertFacultyNameToUrl(facultyName);
+                                if (!staffUrl) return <span className="text-gray-200">{facultyName}</span>;
+                                return (
+                                   <a 
+                                      href={staffUrl} 
+                                      target="_blank" 
+                                      rel="noopener noreferrer"
+                                      className="text-[#64b5f6] hover:text-[#90caf9] hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                                      title={`Look up ${facultyName} on SRM Staff Finder`}
+                                   >
+                                      {facultyName}
+                                      <ExternalLink size={11} className="inline opacity-80" />
+                                   </a>
+                                );
+                             })()}</span><br/>
                              <div className="mt-1 text-[#aaa] text-[0.82em] flex items-center gap-1.5">
                                 <span className="text-gray-400">Type:</span> 
                                 {isInternal 
