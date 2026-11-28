@@ -241,14 +241,14 @@ function setupPinnedSidebar() {
         padding-right: 32px !important;
       }
 
-      /* Rounded container filled completely with #1E88E5 */
+      /* Pinned Container: Intentional Dark Slate with #1E88E5 Accent */
       .unfugly-pinned-wrapper {
-        background: #1E88E5 !important;
+        background: #0f172a !important;
         border: 2px solid #1E88E5 !important;
         border-radius: 10px !important;
         margin: 8px 8px 12px 8px !important;
         padding: 6px 4px 8px 4px !important;
-        box-shadow: 0 4px 14px rgba(30, 136, 229, 0.35) !important;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.45), 0 0 10px rgba(30, 136, 229, 0.25) !important;
         box-sizing: border-box !important;
         transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
       }
@@ -256,49 +256,64 @@ function setupPinnedSidebar() {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 2px 10px 4px 12px;
+        padding: 4px 8px 6px 10px;
         user-select: none;
       }
       .unfugly-pinned-title {
+        display: inline-flex;
+        align-items: center;
         font-size: 11px;
         font-weight: 700;
         text-transform: none;
         letter-spacing: 0.3px;
-        color: #000000 !important;
+        color: #60a5fa !important;
+        background: rgba(30, 136, 229, 0.16);
+        border: 1px solid rgba(30, 136, 229, 0.35);
+        padding: 2px 7px;
+        border-radius: 4px;
         font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
       }
       .unfugly-pinned-wrapper.drag-over-zone {
-        background: #1565C0 !important;
-        box-shadow: 0 0 18px rgba(30, 136, 229, 0.75) !important;
+        background: #1e293b !important;
+        box-shadow: 0 0 18px rgba(30, 136, 229, 0.6) !important;
       }
       .unfugly-pinned-wrapper .nav-link {
-        color: #ffffff !important;
-        font-weight: 600 !important;
+        color: #e2e8f0 !important;
+        font-weight: 500 !important;
       }
       .unfugly-pinned-wrapper .nav-link:hover {
-        color: #f0f9ff !important;
+        color: #ffffff !important;
       }
       .unfugly-pinned-wrapper .unfugly-drag-handle {
-        color: rgba(255, 255, 255, 0.8) !important;
+        color: #64748b !important;
+      }
+      .unfugly-pinned-wrapper .unfugly-nav-item-wrapper:hover .unfugly-drag-handle {
+        color: #60a5fa !important;
       }
       .unfugly-pinned-wrapper .unfugly-item-row:hover {
-        background: rgba(255, 255, 255, 0.16) !important;
+        background: rgba(30, 136, 229, 0.14) !important;
         border-radius: 6px !important;
       }
       .unfugly-pinned-wrapper .nav-link .nav-link-icon,
       .unfugly-pinned-wrapper .nav-link i,
       .unfugly-pinned-wrapper .nav-link svg {
-        color: #ffffff !important;
+        color: #94a3b8 !important;
         fill: currentColor !important;
       }
+      .unfugly-pinned-wrapper .nav-link:hover .nav-link-icon,
+      .unfugly-pinned-wrapper .nav-link:hover i,
+      .unfugly-pinned-wrapper .nav-link:hover svg {
+        color: #60a5fa !important;
+      }
       .unfugly-pinned-wrapper .collapse .nav-link {
-        color: #ffffff !important;
+        color: #94a3b8 !important;
         opacity: 0.9 !important;
         padding-left: 28px !important;
       }
       .unfugly-pinned-wrapper .collapse .nav-link:hover {
+        color: #ffffff !important;
         opacity: 1 !important;
-        background: rgba(255, 255, 255, 0.14) !important;
+        background: rgba(30, 136, 229, 0.12) !important;
       }
       .unfugly-other-wrapper {
         margin: 0 !important;
