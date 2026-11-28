@@ -444,8 +444,8 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
           {(parsedData.days || []).map((day: any, dIndex: number) => {
              const rowDayOrderMatch = (day?.dayName || '').trim().match(/^(?:Day[\s\-]*)?(\d+)/i);
              const rowDayOrder = rowDayOrderMatch ? rowDayOrderMatch[1] : null;
-             const isActive = !activeDayOrder || String(rowDayOrder) === String(activeDayOrder);
-             const isDull = activeDayOrder && String(rowDayOrder) !== String(activeDayOrder);
+             const isCurrentActiveDay = Boolean(activeDayOrder && String(rowDayOrder) === String(activeDayOrder));
+             const isDull = Boolean(activeDayOrder && String(rowDayOrder) !== String(activeDayOrder));
 
              return (
                <tr key={dIndex} style={{
@@ -453,7 +453,17 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                  filter: isDull ? 'grayscale(30%)' : 'none',
                  transition: 'all 0.3s ease'
                }}>
-                 <td style={{ padding: '8px 5px', width: '1%', whiteSpace: 'nowrap', backgroundColor: '#F8C471', color: '#000', fontSize: '10px', borderRadius: '3px' }}>
+                 <td style={{
+                   padding: '8px 5px',
+                   width: '1%',
+                   whiteSpace: 'nowrap',
+                   backgroundColor: isCurrentActiveDay ? '#10B981' : '#F8C471',
+                   color: isCurrentActiveDay ? '#FFFFFF' : '#000',
+                   fontWeight: isCurrentActiveDay ? '700' : '600',
+                   boxShadow: isCurrentActiveDay ? '0 0 12px rgba(16, 185, 129, 0.5)' : 'none',
+                   fontSize: '10px',
+                   borderRadius: '3px'
+                 }}>
                    {day?.dayName || `Day ${dIndex + 1}`}
                  </td>
                  {(day?.slots || []).map((slot: any, sIndex: number) => {
@@ -501,16 +511,25 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
 
                         const upperTitle = displayTitle.toUpperCase();
                         const upperRoom = (displayRoom || '').toUpperCase();
-                        const isLab = upperRoom.startsWith('CLS') || (slotCode && slotCode.toUpperCase().startsWith('P')) || upperTitle.includes('PRACTICAL') || upperTitle.includes('LAB');
-                        const isMandatory = upperTitle.includes('ART') || upperTitle.includes('COMMUNITY') || upperTitle.includes('LEM');
+                        const isMandatory = upperTitle.includes('ART') || upperTitle.includes('COMMUNITY') || upperTitle.includes('LEM') || cleanCodeUpper.includes('GNP') || cleanCodeUpper.includes('LEM');
                         const isOptional = upperTitle.includes('OPTIONAL');
+                        const isTheory = upperTitle.includes('PROJECT MANAGEMENT') || 
+                                         cleanCodeUpper.endsWith('T') || 
+                                         cleanCodeUpper.startsWith('21MGO') ||
+                                         mappedCourse?.['Course Type'] === 'Theory' || 
+                                         mappedCourse?.courseType === 'Theory';
+                        const isLab = !isTheory && (
+                            upperRoom.startsWith('CLS418') || 
+                            (upperTitle.includes('NETWORKS') && (upperRoom.startsWith('CLS') || slotCode.toUpperCase().startsWith('P'))) ||
+                            ((slotCode.toUpperCase().startsWith('P')) && (mappedCourse?.['Course Type']?.includes('Lab') || mappedCourse?.['Course Type']?.includes('Practical') || upperTitle.includes('LAB') || upperTitle.includes('PRACTICAL')))
+                        );
 
-                        if (isLab) {
-                            displayBg = 'lightgreen';
-                        } else if (isMandatory) {
+                        if (isMandatory) {
                             displayBg = 'dodgerblue';
                         } else if (isOptional) {
                             displayBg = '#F5B041';
+                        } else if (isLab) {
+                            displayBg = 'lightgreen';
                         } else {
                             displayBg = (slot.bgColor && slot.bgColor !== '#585b5b' && slot.bgColor !== 'transparent') ? slot.bgColor : 'rgb(249, 231, 159)';
                         }
@@ -525,8 +544,8 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                         return <td key={sIndex} className="empty-slot-mask empty-slot" style={{ padding: '8px 5px', borderRadius: '3px', backgroundColor: '#585b5b' }}></td>;
                     }
 
-                    // Hover shows clean slot name without bracket
-                    const tooltipSlot = slotCode.replace(/\s*\([^)]*\)$/, '').trim() || cleanTitle;
+                    // Hover shows clean slot name without brackets (a,b,c,d)
+                    const tooltipSlot = (slotCode || cleanTitle).replace(/\s*\([^)]*\)/g, '').trim();
 
                     return (
                         <td 

@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, Rocket, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
-import BottomNav from '@/components/BottomNav';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 const RATINGS = ['Excellent', 'Very Good', 'Good', 'Average', 'Poor'];
@@ -320,9 +319,6 @@ export default function FeedbackPage() {
           <SubmitButton className="w-full" />
         </div>
       )}
-
-      {/* Bottom Nav (mobile only) */}
-      <BottomNav />
     </div>
   );
 }

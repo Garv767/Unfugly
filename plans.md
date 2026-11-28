@@ -35,6 +35,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Accurately calculates safe skips (`Can skip: X`) or classes to attend (`Needs: Y`) to maintain the mandatory 75% threshold.
 - [x] prediction fix (AttendancePredict component)
   > *Status:* Completed (`[x]`). Date-range attendance simulation modal projecting class absences against upcoming calendar dates and recalculating projected percentage.
+- [ ] optional hr in predict
+  > *Status:* Pending (`[ ]`). Allow students to toggle optional/free periods into conducting calculations within the AttendancePredict simulation modal, accounting for optional class periods when projecting future attendance percentages.
 - [ ] od/ml for 2030 (manual OD/ML UI entry)
   > *Status:* Pending (`[ ]`). Backend route (`/api/v2/sync/override`) supports `manual_od`/`manual_ml`, but the webapp UI does not yet provide an interactive modal/toggle for students to log approved OD/ML into predictions.
 

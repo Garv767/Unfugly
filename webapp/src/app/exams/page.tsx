@@ -252,50 +252,41 @@ export default function ExamsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col lg:flex-row font-sans overflow-hidden">
-      {/* Desktop Sidebar on Laptop/Desktop View */}
-      <DesktopSidebar
-        profileData={profileData}
-        calendarData={calendarData}
-        netId={netId}
-        activePage="exams"
-      />
+    <div className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar pb-24 lg:pb-12">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
+        <button
+          onClick={() => router.push('/dashboard')}
+          className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors bg-[#2a2a2a] px-3 py-1.5 rounded-lg border border-[#444] cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span>Dashboard</span>
+        </button>
+        <h1 className="text-base font-bold text-white flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-gray-400" /> Exam Timetable
+        </h1>
+        <button
+          onClick={() => fetchFreshExams(true)}
+          disabled={refreshing}
+          className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+          title="Refresh exams"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-white' : ''}`} />
+        </button>
+      </header>
 
-      <div className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar pb-24 lg:pb-12">
-        {/* Top Navbar */}
-        <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors bg-[#2a2a2a] px-3 py-1.5 rounded-lg border border-[#444] cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Dashboard</span>
-          </button>
-          <h1 className="text-base font-bold text-white flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#1E88E5]" /> Exam Timetable
-          </h1>
-          <button
-            onClick={() => fetchFreshExams(true)}
-            disabled={refreshing}
-            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#2a2a2a] transition-colors cursor-pointer"
-            title="Refresh exams"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#1E88E5]' : ''}`} />
-          </button>
-        </header>
-
-        {/* Main Content */}
-        <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6">
-          {/* Top Hall Ticket Status Banner */}
-          <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md ${
-            hallTicket?.isIssued 
-              ? 'bg-emerald-500/10 border-emerald-500/30' 
-              : 'bg-[#1e1e1e] border-[#333]'
-          }`}>
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-lg ${hallTicket?.isIssued ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[#2a2a2a] text-gray-400'}`}>
-                <BookOpen className="w-5 h-5" />
-              </div>
+      {/* Main Content */}
+      <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6">
+        {/* Top Hall Ticket Status Banner */}
+        <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md ${
+          hallTicket?.isIssued 
+            ? 'bg-emerald-500/10 border-emerald-500/30' 
+            : 'bg-[#1e1e1e] border-[#333]'
+        }`}>
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-lg ${hallTicket?.isIssued ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[#2a2a2a] text-gray-400'}`}>
+              <BookOpen className="w-5 h-5 text-gray-300" />
+            </div>
               <div>
                 <div className="text-sm font-bold text-white flex items-center gap-2">
                   <span>University Exam Hall Ticket</span>
@@ -344,7 +335,7 @@ export default function ExamsPage() {
             <div className="flex items-center gap-2 flex-wrap">
               {nextExamInfo && (
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
-                  <CalendarClock className="w-3.5 h-3.5 text-amber-400" />
+                  <CalendarClock className="w-3.5 h-3.5 text-gray-300" />
                   <span>Next exam: {nextExamInfo.text}</span>
                 </span>
               )}
@@ -469,9 +460,6 @@ export default function ExamsPage() {
             </div>
           )}
         </main>
-
-        <BottomNav />
-      </div>
     </div>
   );
 }

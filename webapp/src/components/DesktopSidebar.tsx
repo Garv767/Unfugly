@@ -22,14 +22,43 @@ const navItems = [
   { id: 'feedback',  label: 'Feedback',  icon: Rocket,       route: '/feedback' },
 ];
 
-export default function DesktopSidebar({ profileData, calendarData, netId, activePage }: DesktopSidebarProps) {
+export default function DesktopSidebar({ profileData: propProfileData, calendarData, netId: propNetId, activePage }: DesktopSidebarProps) {
   const router = useRouter();
   const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [profileData, setProfileData] = useState<any>(propProfileData || null);
+  const [netId, setNetId] = useState<string>(propNetId || '');
 
   useEffect(() => {
     const t = localStorage.getItem('unfugly_token') || '';
     setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
-  }, []);
+
+    const loadLocalProfile = () => {
+      const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+      if (netIdKey) {
+        const cleanNetId = netIdKey.replace('unfuglyData_', '');
+        setNetId(cleanNetId);
+        const cachedStr = localStorage.getItem(netIdKey);
+        if (cachedStr) {
+          try {
+            const parsed = JSON.parse(cachedStr);
+            if (parsed?.profileData) {
+              setProfileData(parsed.profileData);
+            }
+          } catch {}
+        }
+      }
+    };
+
+    if (!propProfileData) {
+      loadLocalProfile();
+    } else {
+      setProfileData(propProfileData);
+    }
+
+    const handleUpdate = () => loadLocalProfile();
+    window.addEventListener('unfugly_profile_updated', handleUpdate);
+    return () => window.removeEventListener('unfugly_profile_updated', handleUpdate);
+  }, [propProfileData]);
 
   const getDayOrderForDate = (date: Date, cal: any) => {
     if (!cal) return null;
@@ -111,7 +140,7 @@ export default function DesktopSidebar({ profileData, calendarData, netId, activ
       </div>
 
       {/* Student Avatar */}
-      <div className="flex justify-center mt-6 mb-2">
+      <div className="flex justify-center mt-6 mb-4">
         {photoUrl ? (
           <img
             src={photoUrl}
@@ -128,11 +157,8 @@ export default function DesktopSidebar({ profileData, calendarData, netId, activ
         </div>
       </div>
 
-      {/* Spacer to anchor options to bottom */}
-      <div className="flex-1" />
-
-      {/* Anchored Bottom Section: 3*2 (6) Options Grid */}
-      <div className="mt-auto pt-4 border-t border-[#3a3a3a]">
+      {/* Navigation Options directly under profile picture */}
+      <div className="pt-2 border-t border-[#3a3a3a]">
         <div className="grid grid-cols-3 gap-2">
           {navItems.map((item) => {
             const Icon = item.icon;

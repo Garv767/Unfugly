@@ -321,6 +321,26 @@ Cloud hosting environments (Render, AWS, GCP) reside on datacenter ASNs that are
      does the system flag `isInvalidCredentials: true` and prompt the user to re-enter/update their Student Portal password.
    - For all other errors (transient network timeout, rare OCR misread), the scraper retries up to 5 attempts silently or reports a temporary portal sync unavailability without falsely claiming the user's password was wrong.
 
+### 4.7 AppShell Persistent Layout & Timetable Dynamic Mapping
+1. **Persistent Client Shell (`AppShell.tsx`)**:
+   - Navigation elements (`<DesktopSidebar>` and `<BottomNav>`) are lifted to a top-level client layout wrapper in `webapp/src/components/AppShell.tsx` invoked by `src/app/layout.tsx`.
+   - On route changes (between `/dashboard`, `/exams`, `/gpa`, `/profile`, `/calendar`, `/feedback`), Next.js App Router keeps the sidebar and bottom nav permanently mounted in the DOM. This completely prevents DOM destruction, re-renders, and sidebar reconstruction across page transitions.
+   - Profile data in the sidebar self-hydrates post-mount from `localStorage['unfuglyData_<netId>']` and listens for `unfugly_profile_updated` events, eliminating all SSR hydration mismatches.
+   - Desktop sidebar anchors the 3×2 navigation grid and monochromatic logout button directly underneath the student avatar in the primary view space.
+2. **Timetable Storage & Dynamic Mapping**:
+   - `user_timetables.timetable_json` permanently stores the raw unified batch period matrix (DO1–DO5).
+   - `user_course_registrations.courses_json` stores the enrolled course objects mapped to slot records (e.g. `{ "slot": { "A": { "room_no": "LH819", "faculty_name": "..." }, "P31-P32-": { "room_no": "CLS418B", "faculty_name": "..." } } }`).
+   - `userBundle.js` dynamically cross-references the unified DO1–DO5 period matrix against `courses_json`, mapping faculty, room numbers, and applying optional slot labels (`CN Optional`, `ASQL Optional`, `FLA Optional`).
+   - User-defined timetable customizations are layered from `user_academic_overrides.timetable_edits`.
+   - Strict cell palette rules:
+     - Mandatory non-CGPA courses (`21LEM301T`, `21GNP301L`, ART, COMMUNITY): `dodgerblue`
+     - Optional classes: `#F5B041`
+     - Practical / Lab courses (strictly non-theory courses with `P*` slots or `CLS418B` room): `lightgreen`
+     - Theory courses (e.g. `21MGO112T` Project Management, `21CSC301T`, `21MAB302T`): pastel yellow (`rgb(249, 231, 159)`)
+     - Empty/unscheduled slots: slate grey (`#585b5b`)
+3. **Pure `camelCase` Across Endpoints & State**:
+   - Redundant snake_case and PascalCase aliases are eliminated from API responses and frontend state. All fields uniformly expose `camelCase` (`courseCode`, `courseTitle`, `totalClasses`, `hoursConducted`, `attendedHours`, `absentHours`, `classesToSkip`, `classesToAttend`, `facultyName`, `roomNo`, `totalObtainedMarks`, `totalMaxMarks`, `componentName`).
+
 ### 4.6 Student Portal Live DOM Manipulation & Backend Cookie Validation (`sp_content.js`)
 The Unfugly extension functions as an in-portal live DOM enhancer with **no popup window** and **no separate extension login**:
 1. **Zero-Click In-Process ONNX Captcha Solver**:

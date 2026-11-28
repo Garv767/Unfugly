@@ -487,19 +487,8 @@ export default function Dashboard() {
          </div>
       </header>
 
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} calendarData={calendarData} />
-
-      {/* Main Layout Area */}
-            {/* Desktop Sidebar */}
-            <DesktopSidebar
-              profileData={uiData.profileData}
-              calendarData={calendarData}
-              netId={uiData.netId}
-              activePage="dashboard"
-            />
-
-            {/* Main Content */}
-            <main className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#2a2a2a] lg:rounded-2xl h-[calc(100vh-140px)] lg:h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar">
+      {/* Main Content */}
+      <main className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#2a2a2a] lg:rounded-2xl h-[calc(100vh-140px)] lg:h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar">
                
                
                <div className="max-w-[1400px] mx-auto space-y-12 pb-4 lg:pb-0">
@@ -565,7 +554,7 @@ export default function Dashboard() {
                    <X className="w-5 h-5" />
                 </button>
                 <div className="flex items-center gap-3 mb-4 pb-3 border-b border-[#333]">
-                   <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+                   <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-gray-300">
                       <KeyRound className="w-5 h-5" />
                    </div>
                    <div>

@@ -361,61 +361,52 @@ export default function GpaPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col lg:flex-row font-sans overflow-hidden">
-      {/* Desktop Sidebar on Laptop/Desktop View */}
-      <DesktopSidebar
-        profileData={profileData}
-        calendarData={calendarData}
-        netId={netId}
-        activePage="gpa"
-      />
+    <div className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar pb-24 lg:pb-12">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
+        <button
+          onClick={() => router.push('/dashboard')}
+          className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors bg-[#2a2a2a] px-3 py-1.5 rounded-lg border border-[#444] cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span>Dashboard</span>
+        </button>
+        <h1 className="text-base font-bold text-white flex items-center gap-2">
+          <Award className="w-4 h-4 text-gray-400" /> SGPA & CGPA Simulator
+        </h1>
+        <button
+          onClick={handleRefreshGpa}
+          disabled={refreshing}
+          className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#2a2a2a] transition-colors cursor-pointer"
+          title="Refresh grades, credits & GPA records"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-white' : ''}`} />
+        </button>
+      </header>
 
-      <div className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar pb-24 lg:pb-12">
-        {/* Top Navbar */}
-        <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors bg-[#2a2a2a] px-3 py-1.5 rounded-lg border border-[#444] cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Dashboard</span>
-          </button>
-          <h1 className="text-base font-bold text-white flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-400" /> SGPA & CGPA Simulator
-          </h1>
-          <button
-            onClick={handleRefreshGpa}
-            disabled={refreshing}
-            className="p-2 text-gray-400 hover:text-white rounded-lg hover:bg-[#2a2a2a] transition-colors cursor-pointer"
-            title="Refresh grades, credits & GPA records"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-amber-400' : ''}`} />
-          </button>
-        </header>
-
-        {/* Main Content */}
-        <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6">
-          {/* Metric Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Current Predicted SGPA */}
-            <div className="bg-gradient-to-br from-[#1e1e1e] to-[#252525] border border-[#333] rounded-2xl p-6 shadow-xl relative overflow-hidden">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Current Semester SGPA</span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30">
-                  {currentCredits} Credits
-                </span>
-              </div>
-              <div className="flex items-baseline gap-3 mt-3">
-                <span className="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200">
-                  {currentSgpa.toFixed(2)}
-                </span>
-                <span className="text-sm text-gray-400 font-medium">/ 10.00</span>
-              </div>
-              <div className="text-xs text-gray-400 mt-2 flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Based on {courses.length} enrolled subjects</span>
-              </div>
+      {/* Main Content */}
+      <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6">
+        {/* Metric Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Current Predicted SGPA */}
+          <div className="bg-gradient-to-br from-[#1e1e1e] to-[#252525] border border-[#333] rounded-2xl p-6 shadow-xl relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Current Semester SGPA</span>
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30">
+                {currentCredits} Credits
+              </span>
             </div>
+            <div className="flex items-baseline gap-3 mt-3">
+              <span className="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-200">
+                {currentSgpa.toFixed(2)}
+              </span>
+              <span className="text-sm text-gray-400 font-medium">/ 10.00</span>
+            </div>
+            <div className="text-xs text-gray-400 mt-2 flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-gray-400" />
+              <span>Based on {courses.length} enrolled subjects</span>
+            </div>
+          </div>
 
             {/* Cumulative CGPA Simulator */}
             <div className="bg-gradient-to-br from-[#1e1e1e] to-[#252525] border border-[#333] rounded-2xl p-6 shadow-xl relative overflow-hidden">
@@ -451,8 +442,8 @@ export default function GpaPage() {
               className="w-full p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left hover:bg-[#252525]/50 transition-colors cursor-pointer select-none"
             >
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-[#1E88E5]/10 text-[#64B5F6] border border-[#1E88E5]/20 shrink-0">
-                  <Calculator className="w-4 h-4" />
+                <div className="p-2 rounded-lg bg-white/5 text-gray-400 border border-white/10 shrink-0">
+                  <Calculator className="w-4 h-4 text-gray-400" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -600,9 +591,6 @@ export default function GpaPage() {
           </div>
         </div>
       </main>
-
-      <BottomNav />
-      </div>
     </div>
   );
 }

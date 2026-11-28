@@ -31,16 +31,22 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
     const t = localStorage.getItem('unfugly_token') || '';
     setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
 
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-    if (netIdKey) {
-      const cachedStr = localStorage.getItem(netIdKey);
-      if (cachedStr) {
-        try {
-          const parsed = JSON.parse(cachedStr);
-          setProfileData(parsed?.profileData || null);
-        } catch(e) {}
+    const loadProfile = () => {
+      const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+      if (netIdKey) {
+        const cachedStr = localStorage.getItem(netIdKey);
+        if (cachedStr) {
+          try {
+            const parsed = JSON.parse(cachedStr);
+            setProfileData(parsed?.profileData || null);
+          } catch(e) {}
+        }
       }
-    }
+    };
+
+    loadProfile();
+    window.addEventListener('unfugly_profile_updated', loadProfile);
+    return () => window.removeEventListener('unfugly_profile_updated', loadProfile);
   }, []);
 
   const getDayOrderForDate = (date: Date, calData: any) => {
