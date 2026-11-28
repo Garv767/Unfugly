@@ -120,13 +120,13 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
             >
               <span className={`flex items-center justify-center rounded-full transition-all duration-200 ${
                 isActive
-                  ? 'bg-[#1E88E5] text-white px-3.5 py-1 shadow-[0_2px_12px_rgba(30,136,229,0.5)]'
+                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3.5 py-1 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
                   : 'text-gray-500 px-2 py-1'
               }`}>
                 <Icon size={isActive ? 18 : 20} strokeWidth={isActive ? 2.5 : 1.8} />
               </span>
               <span className={`text-[9px] font-bold uppercase tracking-wider transition-colors duration-200 ${
-                isActive ? 'text-[#1E88E5]' : 'text-gray-600'
+                isActive ? 'text-emerald-400' : 'text-gray-600'
               }`}>
                 {tab.id}
               </span>
@@ -138,7 +138,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
         <div className="relative h-full">
           <button 
             onClick={() => setIsMenuOpen(!isMenuOpen)} 
-            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-[#1E88E5] rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-[#1E88E5]"
+            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-[#252525] rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-white/20 shadow-md"
           >
             {photoUrl ? (
               <img 

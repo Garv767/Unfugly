@@ -31,10 +31,16 @@
 }
 
 body {
-  background-color: var(--bg);
+  background-color: #121212;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   line-height: 1.6;
+  overscroll-behavior-y: none;
+}
+
+html {
+  background-color: #121212;
+  color-scheme: dark;
 }
 
 /* Base custom utilities */

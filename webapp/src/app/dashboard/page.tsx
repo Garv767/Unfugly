@@ -397,25 +397,15 @@ export default function Dashboard() {
   if (loading) {
       // Skeleton loader for initial cold load when no data exists yet
       return (
-         <div className="min-h-screen bg-[#121212] flex flex-col lg:flex-row font-sans overflow-hidden">
+         <div className="flex-1 flex flex-col w-full font-sans">
             {/* Mobile Header Skeleton */}
             <header className="lg:hidden sticky top-0 z-50 bg-[#1e1e1e] border-b border-[#333] px-6 py-4 flex justify-between items-center w-full">
                <div className="w-24 h-8 bg-gray-800 rounded-md animate-pulse"></div>
                <div className="w-10 h-10 bg-gray-800 rounded-full animate-pulse"></div>
             </header>
 
-            {/* Desktop Sidebar Skeleton */}
-            <aside className="hidden lg:flex w-[260px] xl:w-[300px] bg-[#2a2a2a] m-4 mr-2 rounded-2xl p-6 flex-col h-[calc(100vh-32px)]">
-               <div className="w-32 h-8 bg-gray-800 rounded mb-6 animate-pulse"></div>
-               <div className="space-y-4 mb-10">
-                 {[1,2,3,4,5,6].map(i => <div key={i} className="w-full h-5 bg-gray-800 rounded animate-pulse"></div>)}
-               </div>
-               <div className="w-[100px] h-[100px] mx-auto rounded-full bg-gray-800 animate-pulse mt-4"></div>
-               <div className="mt-auto w-12 h-12 bg-gray-800 rounded-xl animate-pulse"></div>
-            </aside>
-
             {/* Main Area Skeleton */}
-            <main className="flex-1 overflow-y-auto custom-scrollbar p-4 lg:p-6 lg:pl-4">
+            <main className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#2a2a2a] lg:rounded-2xl">
                <div className="bg-[#1e1e1e] rounded-3xl p-6 lg:p-8 min-h-[calc(100vh-48px)] border border-[#333]">
                   <div className="flex justify-between items-center mb-8">
                      <div className="w-48 h-10 bg-gray-800 rounded-xl animate-pulse"></div>
@@ -444,7 +434,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col lg:flex-row font-sans overflow-hidden">
+    <div className="flex-1 flex flex-col w-full font-sans">
 
       {/* Partial scrape error toast */}
       {showErrorToast && Object.keys(partialErrors).length > 0 && (
@@ -495,7 +485,7 @@ export default function Dashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#2a2a2a] lg:rounded-2xl h-[calc(100vh-140px)] lg:h-[calc(100vh-32px)] overflow-y-auto w-full relative custom-scrollbar">
+      <main className="flex-1 p-4 lg:p-8 lg:m-4 lg:ml-2 lg:bg-[#2a2a2a] lg:rounded-2xl pb-28 lg:pb-8 w-full relative">
                
                
                <div className="max-w-[1400px] mx-auto space-y-12 pb-4 lg:pb-0">

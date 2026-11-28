@@ -361,7 +361,7 @@ export default function GpaPage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-screen overflow-y-auto custom-scrollbar pb-24 lg:pb-12">
+    <div className="flex-1 flex flex-col min-h-0 w-full pb-24 lg:pb-12">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
         <button
