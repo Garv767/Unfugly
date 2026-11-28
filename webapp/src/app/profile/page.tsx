@@ -268,7 +268,7 @@ export default function ProfilePage() {
                 <ShieldCheck className="w-5 h-5 text-[#1E88E5]" />
                 <h3 className="text-base font-bold text-white">Security & Portal Vault</h3>
               </div>
-              {!(authProfile?.hasSeparatePassword || authProfile?.has_separate_password) && (
+              {!authProfile?.hasSeparatePassword && (
                 <button
                   onClick={() => setShowPassModal(true)}
                   className="text-xs text-[#1E88E5] hover:underline flex items-center gap-1 font-medium cursor-pointer"

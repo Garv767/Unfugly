@@ -653,9 +653,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                         </div>
                         {hasEvent ? (
                           <span className="text-sm text-gray-200">{dayInfo.event}</span>
-                        ) : (
-                          <span className="text-xs text-gray-400 italic">Regular Academic Working Day</span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );

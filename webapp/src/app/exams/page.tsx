@@ -109,7 +109,14 @@ export default function ExamsPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `HallTicket_${(netId || 'student').toUpperCase()}.pdf`;
+
+      let filename = `HallTicket_${(netId || 'student').toUpperCase()}.pdf`;
+      const cd = res.headers.get('Content-Disposition') || res.headers.get('content-disposition');
+      if (cd) {
+        const m = cd.match(/filename=["']?([^"';]+)["']?/i);
+        if (m && m[1]) filename = m[1].trim();
+      }
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -27,6 +27,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Custom timetable slot overrides persisted to backend `/api/v2/user/slots` and stored in `user_academic_overrides.timetable_edits`.
 - [x] timetable header formatting
   > *Status:* Completed (`[x]`). Cleaned up to `Semester - 5` and `Day Order - 5` with emerald styling; redundant "Semester - Semester 5" and "Day Order - Day 5" stripped.
+- [ ] minor timetable support
+  > *Status:* Pending (`[ ]`). Support for minor degree and specialization elective slot mapping, allowing students enrolled in Honors/Minor degree programs to layer their minor course timetable over their primary major schedule.
 
 ### Attendance & Skipper
 - [x] attendance skipper & margin calculations
