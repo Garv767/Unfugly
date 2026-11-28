@@ -598,9 +598,9 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
 
 #### 10.4.2 Dynamic Email Redirect URL Resolution (`resolveRedirectUrl`)
   - Direct client override: If `req.body.redirect_to` or `req.body.redirect_url` is passed, that exact target URL is preserved.
-  - **Convoy**: Resolves to `process.env.CONVOY_URL || 'https://convoy.unfugly.app/login'`. When launched from native app wrappers, deep links (`convoy://auth/callback` or `convoy://login`) are fully supported.
+  - **Convoy**: Resolves to `process.env.CONVOY_URL || 'https://convoy.unfugly.app/login'`. When launched from native app wrappers, deep links (`convoy://auth/callback` or `convoy://login`) are fully supported so mobile users return seamlessly into the native Convoy application.
   - **Campus Marketplace**: Resolves to `process.env.MARKETPLACE_URL || 'https://marketplace.unfugly.app/login'`.
-  - **Unfugly Webapp (Default)**: Dynamically resolves from `req.headers.origin` (preserving active localhost or Vercel preview environments, e.g. `https://*-garv767s-projects.vercel.app/login`), falling back to `process.env.FRONTEND_URL` and `https://unfugly.app/login`.
+  - **Unfugly Webapp (Default)**: Dynamically resolves from `req.headers.origin` (preserving active localhost or Vercel preview environments, e.g. `https://unfugly-preview.vercel.app` or `https://*-garv767s-projects.vercel.app/login`), falling back to `process.env.FRONTEND_URL` and `https://unfugly.app/login`.
 - **Client Magic Link & Token Detection**:
   - The login client (`login/page.tsx`) inspects both URL query parameters (`window.location.search`) and hash fragments (`window.location.hash`), extracting tokens (`token`, `access_token`, `code`, `type`).
   - Upon token detection, the client auto-authenticates via `/api/v2/auth/me` or `/api/v2/auth/verify-otp`, persists `unfugly_token` into `localStorage`, and triggers the post-login portal connection check or routes directly to the dashboard.
@@ -781,6 +781,13 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
   - Today indicator clearly highlights current date in both desktop 7-column grid and mobile mini-grid with vibrant green badges and glowing rings.
   - Mobile list view automatically scrolls to today's date on mount, displaying today centered with 1-2 dates above and below visible.
   - Responsive scroll listener folds the top month grid into a compact sticky accordion header upon scrolling, expanding upon tap.
+
+### 10.13 Permanent Client-Side Caching for Past Semesters (Zero-Ping Archive)
+- **Problem Formulation**: When an academic semester concludes and a new term begins, students frequently need to reference historical attendance records, internal assessment scores, course codes, and slot mappings. Repeatedly querying completed semester data from backend servers or re-scraping archived terms incurs needless database egress, server compute, and upstream SRM pings.
+- **Client-Side Historical Archiving**:
+  - The webapp automatically seals completed semester data structures into permanent, indexed client storage (IndexedDB / persistent `localStorage`) keyed by `unfugly_archive_${netId}_${semesterKey}` (e.g. `unfugly_archive_gr2383_2025_26_EVEN`).
+  - **Zero-Ping Cache Invalidation Policy**: Historical archives are immutable; once sealed at semester conclusion, subsequent reads for past terms are served 100% locally on the device with strictly zero backend network requests or server pings.
+  - **Graceful Offline Availability**: Students can inspect previous semester schedules, attendance margins, and marks breakdowns completely offline without requiring active network connectivity or live portal sessions.
 
 ---
 

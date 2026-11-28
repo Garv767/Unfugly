@@ -133,6 +133,8 @@ Status legend:
   > *Status:* Pending (`[ ]`). Subject-wise previous year question paper viewer, trend breakdown, and predicted questions.
 - [ ] tutorial (first-time student interactive onboarding walkthrough)
   > *Status:* Pending (`[ ]`). Multi-step onboarding guide introducing timetable rotation, attendance simulator, 1-click hall ticket, and GPA calculator.
+- [ ] permanent client-side caching for past semesters
+  > *Status:* Pending (`[ ]`). When a semester concludes, students still need to reference old attendance, marks, and timetable dates. Rather than pinging the backend server (costing server resources and API pings), the webapp client archives completed semester data permanently in local indexed storage (IndexedDB / localStorage) with zero server pings.
 - [x] developer tutorial & architecture documentation
   > *Status:* Completed (`[x]`). Documented in `docs/NEW_ARCHITECTURE.md`.
 
@@ -165,6 +167,8 @@ Status legend:
   > *Status:* Pending (`[ ]`). Strictly uses SRM NetID (`gr2383` / `${netId}@srmist.edu.in`), never labeled "Unfugly ID".
 - [ ] zero SP password exposure on Convoy & Marketplace
   > *Status:* Pending (`[ ]`). Convoy and Marketplace login strictly via Email OTP or separate Unfugly password; official SP password is never entered on these services.
+- [ ] multi-service dynamic magic links and deep links
+  > *Status:* Pending (`[ ]`). When sending an email verification or magic login link, the backend dynamically resolves the redirect destination back to the originating client application: Webapp (`https://unfugly-preview.vercel.app` or custom domain), Convoy (`convoy://` deep link or `convoy.unfugly.app`), and Campus Marketplace (`marketplace.unfugly.app`).
 - [ ] graceful no-password fallback
   > *Status:* Pending (`[ ]`). If a student attempts password login without having set a separate password, backend returns `NO_PASSWORD_SET` and UI switches to Email OTP.
 - [x] Convoy gender verification (auto-verified if in `profiles`)
