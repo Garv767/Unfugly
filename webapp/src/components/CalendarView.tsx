@@ -43,6 +43,40 @@ function formatSemesterLabel(sem: string): string {
   return sem.replace(/_/g, '-');
 }
 
+const CALENDAR_CACHE_KEY = 'unfuglyData_calendar';
+const CALENDAR_META_CACHE_KEY = 'unfuglyData_calendar_meta';
+const CALENDAR_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+function isCacheFresh(lastUpdated?: string): boolean {
+  if (!lastUpdated) return false;
+  const age = Date.now() - new Date(lastUpdated).getTime();
+  return age >= 0 && age < CALENDAR_CACHE_TTL_MS;
+}
+
+function saveCalendarToStorage(semKey: string, calendarJson: any, availableSemesters?: string[]) {
+  try {
+    const nowIso = new Date().toISOString();
+    // 1. Maintain active semester raw JSON in unfuglyData_calendar for backward compatibility across all views
+    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify(calendarJson));
+
+    // 2. Structured multi-semester cache with timestamp in unfuglyData_calendar_meta
+    const existingMetaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
+    let meta: any = {};
+    try { if (existingMetaStr) meta = JSON.parse(existingMetaStr); } catch (_) {}
+    meta.activeSem = semKey;
+    meta.lastUpdated = nowIso;
+    if (availableSemesters && Array.isArray(availableSemesters)) {
+      meta.availableSemesters = availableSemesters;
+    }
+    meta.semesters = meta.semesters || {};
+    meta.semesters[semKey] = {
+      lastUpdated: nowIso,
+      data: calendarJson
+    };
+    localStorage.setItem(CALENDAR_META_CACHE_KEY, JSON.stringify(meta));
+  } catch (_) {}
+}
+
 export default function CalendarView({ profileData, onBack }: CalendarViewProps) {
   const [semesters, setSemesters] = useState<string[]>(DEFAULT_SEMESTERS);
   const [selectedSemester, setSelectedSemester] = useState<string>('2026_27_ODD');
@@ -123,62 +157,105 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
       const data = await res.json();
       const calendarJson = data.calendarJson || data.calendar_json || data;
       setSemesterDataCache(prev => ({ ...prev, [selectedSemester]: calendarJson }));
+      saveCalendarToStorage(selectedSemester, calendarJson, semesters);
     } catch (_) {}
     finally {
       setRefreshing(false);
     }
   };
 
-  // 1. Initial Load: Fetch active calendar and all available semesters dynamically from backend
+  // 1. Initial Load: Check 24hr cache first; only fetch from backend if cache is absent or older than 24 hours
   useEffect(() => {
-    authFetch(`${API_URL}/api/v2/calendar`)
-      .then(res => res.json())
-      .then(data => {
-        if (data.availableSemesters && Array.isArray(data.availableSemesters)) {
-          const sorted = sortSemestersChronologically(data.availableSemesters);
+    let loadedFromCache = false;
+
+    try {
+      const metaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
+      const calStr = localStorage.getItem(CALENDAR_CACHE_KEY);
+
+      if (metaStr) {
+        const meta = JSON.parse(metaStr);
+        if (meta && isCacheFresh(meta.lastUpdated)) {
+          if (meta.availableSemesters && Array.isArray(meta.availableSemesters)) {
+            setSemesters(sortSemestersChronologically(meta.availableSemesters));
+          }
+
+          const activeSem = meta.activeSem || '2026_27_ODD';
+          setSelectedSemester(activeSem);
+
+          const semData = meta.semesters?.[activeSem]?.data || (calStr ? JSON.parse(calStr) : null);
+          if (semData && typeof semData === 'object') {
+            setSemesterDataCache(prev => ({ ...prev, [activeSem]: semData }));
+            setLoading(false);
+            loadedFromCache = true;
+          }
+        }
+      } else if (calStr) {
+        // Fallback check for raw cached calendar
+        const rawCal = JSON.parse(calStr);
+        if (rawCal && typeof rawCal === 'object') {
+          setSelectedSemester('2026_27_ODD');
+          setSemesterDataCache(prev => ({ ...prev, ['2026_27_ODD']: rawCal }));
+          setLoading(false);
+          loadedFromCache = true;
+        }
+      }
+    } catch (_) {}
+
+    // Only fetch over network when cache is absent or older than 24 hours
+    if (!loadedFromCache) {
+      authFetch(`${API_URL}/api/v2/calendar`)
+        .then(res => res.json())
+        .then(data => {
+          const sorted = data.availableSemesters && Array.isArray(data.availableSemesters)
+            ? sortSemestersChronologically(data.availableSemesters)
+            : DEFAULT_SEMESTERS;
           setSemesters(sorted);
-        }
 
-        const activeSem = data.semester || '2026_27_ODD';
-        setSelectedSemester(activeSem);
+          const activeSem = data.semester || '2026_27_ODD';
+          setSelectedSemester(activeSem);
 
-        const calendarJson = data.calendarJson || data.calendar_json || data;
-        if (calendarJson) {
-          setSemesterDataCache(prev => ({ ...prev, [activeSem]: calendarJson }));
-        }
-      })
-      .catch(err => {
-        UnfuglyLog.error('CAL_INIT', `Failed to load initial calendar: ${err.message}`);
-      });
+          const calendarJson = data.calendarJson || data.calendar_json || data;
+          if (calendarJson) {
+            setSemesterDataCache(prev => ({ ...prev, [activeSem]: calendarJson }));
+            saveCalendarToStorage(activeSem, calendarJson, sorted);
+          }
+          setLoading(false);
+        })
+        .catch(err => {
+          UnfuglyLog.error('CAL_INIT', `Failed to load initial calendar: ${err.message}`);
+          setLoading(false);
+        });
+    }
   }, []);
 
-  // 2. Fetch data whenever selectedSemester changes (checks cache first)
+  // 2. Semester selection: Use cached data if available and fresh (< 24h); fetch only if older than 24h
   useEffect(() => {
     if (!selectedSemester) return;
     const semKey = selectedSemester;
 
-    // First check state cache
+    // Check memory state cache
     if (semesterDataCache[semKey]) {
       setLoading(false);
       return;
     }
 
-    // Check localStorage cache
-    const cachedDataStr = localStorage.getItem('unfuglyData_calendar');
-    if (cachedDataStr) {
-      try {
-        const cachedRoot = JSON.parse(cachedDataStr);
-        const cachedSem = cachedRoot[semKey];
-        if (cachedSem && cachedSem.data) {
+    // Check localStorage cache with 24h freshness check
+    try {
+      const metaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
+      if (metaStr) {
+        const meta = JSON.parse(metaStr);
+        const cachedSem = meta.semesters?.[semKey];
+        if (cachedSem && cachedSem.data && isCacheFresh(cachedSem.lastUpdated)) {
           setSemesterDataCache(prev => ({ ...prev, [semKey]: cachedSem.data }));
           setLoading(false);
           return;
         }
-      } catch (e: any) {
-        UnfuglyLog.error('SYNC_03', `Failed to parse calendar from localStorage: ${e.message}`);
       }
+    } catch (e: any) {
+      UnfuglyLog.error('SYNC_03', `Failed to parse calendar from localStorage: ${e.message}`);
     }
 
+    // Cache missed or older than 24 hours: fetch over network
     setLoading(true);
     authFetch(`${API_URL}/api/v2/calendar?semester=${semKey}`)
       .then(res => res.json())
@@ -186,17 +263,12 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
         const calendarJson = data.calendarJson || data.calendar_json || data;
         setSemesterDataCache(prev => ({ ...prev, [semKey]: calendarJson }));
 
-        if (data.availableSemesters && Array.isArray(data.availableSemesters)) {
-          setSemesters(sortSemestersChronologically(data.availableSemesters));
-        }
+        const sorted = data.availableSemesters && Array.isArray(data.availableSemesters)
+          ? sortSemestersChronologically(data.availableSemesters)
+          : semesters;
+        setSemesters(sorted);
 
-        // Save to localStorage under unfuglyData_calendar
-        const existingCacheStr = localStorage.getItem('unfuglyData_calendar');
-        let rootCache: Record<string, any> = {};
-        try { if (existingCacheStr) rootCache = JSON.parse(existingCacheStr); } catch (_) {}
-        rootCache[semKey] = { data: calendarJson, lastUpdated: new Date().toISOString() };
-        localStorage.setItem('unfuglyData_calendar', JSON.stringify(rootCache));
-
+        saveCalendarToStorage(semKey, calendarJson, sorted);
         setLoading(false);
       })
       .catch(err => {

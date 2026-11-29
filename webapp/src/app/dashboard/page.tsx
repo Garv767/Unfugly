@@ -160,19 +160,46 @@ export default function Dashboard() {
       }
       return '2026_27_ODD'; // default fallback
     })();
-    const calendarParams = `?semester=${encodeURIComponent(currentSemester)}`;
-    authFetch(`${API_URL}/api/v2/calendar${calendarParams}`)
-      .then(res => res.ok ? res.json() : null)
-      .then(calData => {
-        if (calData && !calData.error) {
-          const parsed = calData.calendarJson || calData.calendar_json || calData;
-          setCalendarData(parsed);
-          try {
-            localStorage.setItem('unfuglyData_calendar', JSON.stringify(parsed));
-          } catch {}
+
+    // Check if calendar in localStorage is already fresh (< 24 hours)
+    let isCalendarFresh = false;
+    try {
+      const metaStr = localStorage.getItem('unfuglyData_calendar_meta');
+      const calStr = localStorage.getItem('unfuglyData_calendar');
+      if (metaStr && calStr) {
+        const meta = JSON.parse(metaStr);
+        const age = Date.now() - new Date(meta.lastUpdated || 0).getTime();
+        if (age >= 0 && age < 24 * 60 * 60 * 1000) {
+          isCalendarFresh = true;
         }
-      })
-      .catch(() => {});
+      }
+    } catch {}
+
+    // Only fetch calendar over network if cache is absent or older than 24 hours
+    if (!isCalendarFresh) {
+      const calendarParams = `?semester=${encodeURIComponent(currentSemester)}`;
+      authFetch(`${API_URL}/api/v2/calendar${calendarParams}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(calData => {
+          if (calData && !calData.error) {
+            const parsed = calData.calendarJson || calData.calendar_json || calData;
+            setCalendarData(parsed);
+            try {
+              localStorage.setItem('unfuglyData_calendar', JSON.stringify(parsed));
+              const nowIso = new Date().toISOString();
+              const existingMetaStr = localStorage.getItem('unfuglyData_calendar_meta');
+              let meta: any = {};
+              try { if (existingMetaStr) meta = JSON.parse(existingMetaStr); } catch {}
+              meta.activeSem = currentSemester;
+              meta.lastUpdated = nowIso;
+              meta.semesters = meta.semesters || {};
+              meta.semesters[currentSemester] = { lastUpdated: nowIso, data: parsed };
+              localStorage.setItem('unfuglyData_calendar_meta', JSON.stringify(meta));
+            } catch {}
+          }
+        })
+        .catch(() => {});
+    }
 
     return () => {
       if (eventSourceRef.current) {

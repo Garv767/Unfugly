@@ -95,8 +95,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Automatically centers today's date in view with 1-2 dates visible above and below.
 - [x] folding month accordion on scroll
   > *Status:* Completed (`[x]`). Month grid smoothly collapses into header accordion when scrolling through the date feed.
-- [x] synchronous calendar caching
-  > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` to eliminate Day Order delay on navigation.
+- [x] synchronous calendar caching & 24hr TTL policy
+  > *Status:* Completed (`[x]`). Instant offline caching in `localStorage['unfuglyData_calendar']` and structured `unfuglyData_calendar_meta`. Calendar is served strictly from local cache on all page navigations and only refetched from backend if the cached record is older than 24 hours or when explicitly refreshed via the scoped Refresh button.
 - [x] dynamic calendar feed (.ics subscription) & default RFC 5545 cancellation
   > *Status:* Completed (`[x]`). Dynamic RFC 5545 `.ics` WebCal subscription route (`/api/v2/calendar/feed/:token.ics`) and `/api/v2/calendar/feed-url` with Asia/Kolkata timezone mapping and 1-click token reset. Non-existent or revoked tokens by default return a clean RFC 5545 `METHOD:CANCEL` feed to trigger calendar clients to purge cached events without requiring separate database tables. Protected by a sliding-window rate limit of strictly 10 sync requests per token per 24 hours to prevent multi-device piracy and link sharing. Class schedules are generated exclusively for active semester dates, while upcoming terms only display Day Order and holiday banners.
 - [x] calendar feed options: auto-delete past / done classes
@@ -224,6 +224,10 @@ Status legend:
   > *Status:* In Progress (`[~]`). In-portal extension integration transforming static faculty text columns on Academia and Student Portal into interactive links to `https://www.srmist.edu.in/staff-finder/`, backed by `staffFinderAssistant.js` automated search execution.
 - [ ] eCurricula authenticator key sync
   > *Status:* Pending (`[ ]`). Syncs TOTP authenticator key securely through extension with user verification.
+- [ ] popup.html UI & status update
+  > *Status:* Pending (`[ ]`). Update `extension/popup.html` with modern dark-mode status UI, active portal session indicators, and quick-sync controls.
+- [ ] ask for refresh on extension update
+  > *Status:* Pending (`[ ]`). Detect extension updates via `chrome.runtime.onInstalled` (`reason === 'update'`) / `onUpdateAvailable` and show a non-intrusive banner on active SP & Academia tabs asking the user to refresh.
 
 ---
 
