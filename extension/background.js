@@ -277,19 +277,26 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 // =====================================================================
 // Student Portal (SP) Session Cookie Interception & Backend Auth Probing
 // =====================================================================
+async function getCleanSpCookieHeader() {
+  const cookies = await chrome.cookies.getAll({
+    url: "https://sp.srmist.edu.in/srmiststudentportal/students/report/studentProfile.jsp"
+  });
+  const seen = new Set();
+  const deduped = cookies.filter(c => {
+    const key = `${c.name}@${c.domain}@${c.path}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return {
+    deduped,
+    cookieHeader: deduped.map(c => `${c.name}=${c.value}`).join('; ')
+  };
+}
+
 async function handleGetSpCookies(sendResponse) {
   try {
-    const srmCookies = await chrome.cookies.getAll({ domain: "srmist.edu.in" });
-    const spCookies = await chrome.cookies.getAll({ domain: "sp.srmist.edu.in" });
-    const combined = [...srmCookies, ...spCookies];
-    const seen = new Set();
-    const deduped = combined.filter(c => {
-      const key = `${c.name}@${c.domain}@${c.path}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    const cookieHeader = deduped.map(c => `${c.name}=${c.value}`).join('; ');
+    const { deduped, cookieHeader } = await getCleanSpCookieHeader();
     sendResponse({ success: true, cookies: deduped, cookieHeader });
   } catch (err) {
     sendResponse({ success: false, error: err.message });
@@ -298,18 +305,7 @@ async function handleGetSpCookies(sendResponse) {
 
 async function handleCaptureAndSyncSpSession(request, sendResponse) {
   try {
-    const srmCookies = await chrome.cookies.getAll({ domain: "srmist.edu.in" });
-    const spCookies = await chrome.cookies.getAll({ domain: "sp.srmist.edu.in" });
-    const combined = [...srmCookies, ...spCookies];
-    const seen = new Set();
-    const deduped = combined.filter(c => {
-      const key = `${c.name}@${c.domain}@${c.path}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-
-    const cookieHeader = deduped.map(c => `${c.name}=${c.value}`).join('; ');
+    const { deduped, cookieHeader } = await getCleanSpCookieHeader();
     const netId = (request.netId || '').trim().toLowerCase();
 
     // Active session cookies required
