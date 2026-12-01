@@ -1,12 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Unfugly",
-  "version": "2.0.06",
+  "version": "3.0.0",
   "description": "Revamp your Academia with a unified dashboard and Auto-generates a downloadable timetable",
   "permissions": [
     "cookies",
     "storage",
-    "declarativeNetRequest",
     "offscreen"
   ],
   "content_security_policy": {
@@ -29,16 +28,37 @@
   "content_scripts": [
     {
       "matches": ["https://academia.srmist.edu.in/*", "https://creatorapp.zoho.com/srm_university/*"],
-      "js": ["utils/logger.js", "lib/html2canvas.min.js", "api/courseRegistration.js", "api/unifiedTimetable.js", "api/attendance.js", "api/calendar.js", "analytics.js", "content.js", "editTimetable.js", "predict.js", "imageURLScript.js"],
+      "js": [
+        "utils/logger.js",
+        "lib/html2canvas.min.js",
+        "api/courseRegistration.js",
+        "api/unifiedTimetable.js",
+        "api/attendance.js",
+        "api/calendar.js",
+        "common/storageSchema.js",
+        "common/editTimetable.js",
+        "common/predict.js",
+        "academia/analytics.js",
+        "academia/imageURLScript.js",
+        "academia/content.js"
+      ],
       "css": ["styles.css"]
     },
     {
       "matches": ["https://www.srmist.edu.in/staff-finder/*"],
-      "js": ["staffFinderAssistant.js"]
+      "js": ["staffFinder/staffFinderAssistant.js"]
     },
     {
       "matches": ["https://sp.srmist.edu.in/*"],
-      "js": ["sp_content.js"]
+      "js": [
+        "utils/logger.js",
+        "lib/html2canvas.min.js",
+        "common/storageSchema.js",
+        "common/editTimetable.js",
+        "common/predict.js",
+        "sp/sp_content.js"
+      ],
+      "css": ["styles.css"]
     },
     {
       "matches": [
@@ -46,22 +66,13 @@
       ],
       "js": [
         "lib/jsQR.js",
-        "ktretecurricula.js"
+        "ktretecurricula/ktretecurricula.js"
       ],
       "run_at": "document_start"
     }
   ],
   "background": {
     "service_worker": "background.js"
-  },
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "antidevtool_rules",
-        "enabled": true,
-        "path": "rules.json"
-      }
-    ]
   },
   "icons": {
     "16": "images/icon16.png",

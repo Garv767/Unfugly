@@ -80,7 +80,6 @@ erDiagram
         string gender
         int batch_year
         string programme_branch
-        string school_department
         string section
         int semester
         string profile_image_url
@@ -95,10 +94,7 @@ erDiagram
 
     user_academic_overrides {
         uuid id PK
-        string user_net_id FK
-        string subject_code
-        string override_type
-        date override_date
+        string user_net_id UK
         jsonb details_json
         timestamp created_at
         timestamp updated_at
@@ -106,10 +102,8 @@ erDiagram
 
     user_timetables {
         uuid id PK
-        string user_net_id FK
-        string semester
+        string user_net_id UK
         jsonb timetable_json
-        jsonb edited_slots_json
         string source
         timestamp last_synced_at
         timestamp updated_at
@@ -117,8 +111,7 @@ erDiagram
 
     user_course_registrations {
         uuid id PK
-        string user_net_id FK
-        string semester
+        string user_net_id UK
         jsonb courses_json
         string source
         timestamp updated_at
@@ -186,7 +179,7 @@ erDiagram
 - `gender`: Verified student gender (`'male'`, `'female'`, `'other'`), scraped exclusively from Student Portal Personal Details (`iden=17`).
 - `batch_year`: **Year of graduation** (e.g., `2026`, `2027`, `2028`, `2029`, `2030`).
 - `has_academia_access`: Boolean computed as `(batch_year < 2030)`. Students graduating in 2030+ reside entirely on Student Portal.
-- `programme_branch`, `school_department`, `section`, `semester`, `profile_image_url`.
+- `programme_branch` (maps to `programme` in client JSON; stores SP programme when available, or concatenated `programmeBranch - schoolDepartment` if synced from Academia first, overwritten on SP sync), `section`, `semester`, `profile_image_url`.
 - `encrypted_sp_password`: Combined string formatted as `base64(iv):base64(auth_tag):base64(ciphertext)` for Student Portal credentials (all students).
 - `encrypted_academia_password`: Formatted as `base64(iv):base64(auth_tag):base64(ciphertext)` for Academia credentials (null for batch 2030+).
 - `calendar_feed_token`: Secure random hex token for external RFC 5545 `.ics` / WebCal subscription feeds (`/api/v2/calendar/feed/:token.ics`).
@@ -197,38 +190,74 @@ erDiagram
 - `last_seen_at`: Timestamp updated on webapp/extension activity for dormant account detection.
 
 #### `user_academic_overrides`
-- Stores user-added expected marks and manual OD/ML entries without persisting raw dumps.
-- `override_type`:
-  - `'expected_marks'`: User's simulated scores for internal evaluation components (CLA1, CLA2, FT1, Assignments) and expected End-Sem mark.
-  - `'manual_od'`: Manually recorded On-Duty.
-  - `'manual_ml'`: Manually recorded Medical Leave.
-- `override_date`: Specific date chosen by the user.
-- `details_json`:
-  - For OD/ML: **Full-day by default**. Contains `{ "all_day": true, "excluded_hours": [], "category": "OD", "reason": "Tech fest" }`. When `all_day: true`, the prediction engine automatically flags all scheduled periods on that date's Day Order as attended via OD/ML.
+- Single record per `user_net_id` (`user_net_id` unique; no `subject_code`, `override_type`, or `override_date` columns).
+- `details_json` holds all user-added overrides under one unified `camelCase` object with a single IST `lastEdited` timestamp (`dd/mm/yyyy hh:mm:ss:ms`) for cross-device last-write-wins sync:
+  - `lastEdited`: `"dd/mm/yyyy hh:mm:ss:ms"` (IST)
+  - `timetableEdits`: `{ [slotId]: { title, room } }`
+  - `examSeats`: `{ ["${courseCode}_${dateSession}"]: { seatNo, hallNo } }`
+  - `expectedMarks`: `{ [courseCode]: { ... } }`
+  - `manualOd`: `[{ date, allDay, excludedHours, category, reason }]`
 
 #### `user_timetables`
-- `timetable_json`: Weekly period matrix for Day Orders 1 through 5, supporting **up to 12 periods per day** (Hours 1 to 12).
-- `edited_slots_json`: Custom modifications (user-renamed courses, room adjustments, swapped faculty).
+- Single record per `user_net_id` (`user_net_id` unique; no `semester` or `edited_slots_json` columns).
+- `timetable_json`: `{ headers: string[], days: string[][] }` (5 × 12 matrix of `"courseCode|slot"` for occupied cells or `"slotCode"` for free cells).
 
 #### `user_course_registrations`
-- Stores current semester enrolled subjects:
+- Single record per `user_net_id` (`user_net_id` unique; no `semester` column).
+- `courses_json`: Map keyed by `courseCode` with course-level defaults (`title`, `credit`, `faculty`, `room`, `slots`) and optional `slotOverrides` only for slots whose `room` or `faculty` differs:
   ```json
-  [
-    {
-      "course_code": "21CSC302J",
-      "course_title": "Database Management Systems",
-      "credits": 4,
-      "course_type": "Theory with Practical",
-      "slot": "A1+TA1",
-      "faculty_name": "Dr. ...",
-      "room_no": "TP402"
+  {
+    "21LEH101T": {
+      "title": "German",
+      "credit": 3,
+      "faculty": "Dr. Vignesh P",
+      "room": "901",
+      "slots": ["F", "X"],
+      "slotOverrides": {
+        "X": { "room": "TBA/Online" }
+      }
     }
-  ]
+  }
   ```
+
+> [!NOTE]
+> Legacy table `user_logs` is temporarily preserved untouched while existing user records are migrated to the finalized v3 schema, after which it will be dropped or repurposed.
 
 #### `subscriptions`
 - Gating for paid features (`live_calendar_sync`, `pyq_predictions`).
 - Tracks plan tier (`free`, `semester_pass`, `annual_pass`), expiration, and active status.
+
+### 2.3 Unified Client & API Storage Contract (`camelCase`)
+All three clients (SP Extension, Academia Extension, Webapp) and `/api/v2/sync/*` share the exact same `unfuglyData_${netId}` structure with zero redundant computed fields:
+- `profileData`: `{ name, registrationNo, programme, section, semester, batch }`
+- `courses`: `{ [courseCode]: { title, credit, faculty, room, slots, slotOverrides? } }`
+- `timetable`: `{ headers, days }`
+- `attendanceData`: `[{ courseCode, hoursConducted, absentHours, isLocked? }]` (percentage, `classesToSkip`, `classesToAttend` computed on the fly; titles resolved from `courses`)
+- `marksData`: `[{ courseCode, components: [{ name, obtained, max }] }]` (totals & course category derived on the fly)
+- `overrides`: `{ lastEdited, timetableEdits, examSeats, expectedMarks, manualOd }`
+- `lastUpdated`: `"dd/mm/yyyy hh:mm:ss:ms"` (IST)
+
+**Consolidated Auxiliary Keys (`camelCase`)**:
+- `unfuglyData_calendar`: `{ activeSem, availableSemesters, semesters: { [semKey]: { lastUpdated, data } } }` (replaces `unfuglyData_calendar_meta`)
+- `unfuglyAuth`: `{ token, refreshToken }` (Webapp)
+- `unfuglyActiveNetId`: `"gr2383"` (SP & Webapp)
+- `unfuglyUiPrefs`: `{ activeTab, spPinnedTabs, spSidebarOrder }`
+- `unfuglySpSession`: `{ cookies, valid, lastCaptured, netId }` (Service Worker)
+- `unfuglyAcadSession`: `{ cookies, lastCaptured }` (Service Worker)
+- `unfuglySpNavState` (`sessionStorage`): `{ view, tabKey, scroll }`
+
+### 2.4 Extension-Local Session Sharing (`SP` ↔ `Academia`)
+To avoid security risks and server-side cookie storage, portal session cookies are never persisted on the backend:
+- **Browser Cookie Jar Sharing**: Academia Extension and SP Extension share the user's local Chrome cookie jars (`unfuglyAcadSession`, `unfuglySpSession`) via `background.js` and `chrome.cookies`, allowing SP's inline Academia sync and Academia's SP sync to reuse the same browser session without syncing cookies to the backend.
+- **Backend Verification Only**: `/api/v2/auth/probe-sp` verifies an incoming `x-sp-cookies` header transiently against SP `iden=17` to authenticate extension push/analytics requests and updates `profiles.last_seen_at`, without storing portal cookies in DB or Redis.
+
+### 2.5 Two-Tier Analytics & Event Logging (`analytics_events` + `user_analytics`)
+To capture real usage metrics (DAU/WAU/MAU, feature adoption, version rollout, batch distribution, and scrape errors) without storing raw academic dumps or touching legacy `user_logs`:
+- **`analytics_events`** (append-only event stream, ~100 bytes/row, auto-pruned after 30–90 days):
+  - `id` (uuid PK), `user_net_id` (text indexed), `event_type` (text), `source` (`'sp_extension' | 'academia_extension' | 'webapp' | 'backend'`), `app_version` (text), `meta_json` (jsonb), `created_at` (timestamptz).
+- **`user_analytics`** (1 row per `user_net_id`, atomic rollup):
+  - `user_net_id` (UK), `sp_sync_count`, `acad_sync_count`, `webapp_sync_count`, `feature_counts` (jsonb: `{ predict, ttDownload, ttEdit, hallTicketPdf, staffFinder }`), `extension_version`, `last_source`, `last_seen_at`, `updated_at`.
+- **Low Write Overhead**: Server-side events (`sp_sync`, `acad_sync`, `webapp_login`, `calendar_feed_poll`, `scrape_error`) log inside existing backend handlers; client UI events batch and flush via `POST /api/v2/analytics/track`.
 
 ---
 
@@ -434,6 +463,19 @@ sequenceDiagram
   $$\text{CGPA}_{\text{new}} = \frac{(\text{Prior CGPA} \times \text{Prior Credits}) + (\text{Predicted SGPA} \times \text{Current Credits})}{\text{Prior Credits} + \text{Current Credits}}$$
 - Incorporates user-defined expected marks from `user_academic_overrides` for instant "what-if" grade simulation.
 
+#### 5.3.1 Internal vs. End-Semester Marks Split (`60+40` vs. `50+50`)
+- **Legacy / 2021 Regulation Courses (Course Codes NOT starting with `26`)**:
+  - Theory (`T`) & Joint (`J`) courses follow a **60+40** split (60 marks Internal + 40 marks converted from 75-mark End-Semester exam).
+  - Project Based Learning (`P`), Practical (`L`), and Non-Credit (`M`) courses are **100** marks Fully Internal.
+  - Theory (`T`) courses that are fully internal are detected when their `totalMaxMarks > 60`.
+  - Required End-Sem score out of 75: $\lceil \max(0, \text{MinTotal} - \text{Internal}) \times \frac{75}{40} \rceil$.
+- **2026+ Regulation Courses (Course Codes starting with `26`, e.g. `26CSC101T`)**:
+  - Theory (`T`) & Joint (`J`) courses follow a **50+50** split (50 marks Internal + 50 marks converted from 75-mark End-Semester exam).
+  - Project Based Learning (`P`), Practical (`L`), and Non-Graded (`N`) courses are **100** marks Fully Internal.
+  - Theory (`T`) courses that are fully internal are detected when their `totalMaxMarks > 50`.
+  - Required End-Sem score out of 75: $\lceil \max(0, \text{MinTotal} - \text{Internal}) \times \frac{75}{50} \rceil$.
+  - Applied uniformly across SP Extension (`sp_content.js`), Academia Extension (`content.js`), and Webapp (`MarksView.tsx`).
+
 ### 5.4 Manual & Automated OD/ML Attendance Prediction
 - **Graduating Batches <=2029**: Approved OD is not displayed on portals. Users log OD dates in the webapp; the engine assumes full-day coverage (all classes for that day order) and projects adjusted attendance percentages and safe bunks.
 - **Graduating Batches 2030+**: Approved OD/ML hours appear directly in the Student Portal attendance table (`iden=9`). The parser ingests official OD automatically and merges user-added pending ODs for simulation.
@@ -459,10 +501,10 @@ sequenceDiagram
 ### 5.6 SRM Staff Finder 1-Click Lookup Integration (Webapp & Companion Extension)
 To eliminate the friction of searching for faculty cabins, official email addresses, phone extensions, and department designations:
 - **Canonical Lookup URL Generator (`convertFacultyNameToUrl`)**:
-  - Normalizes raw faculty strings across both portals (e.g. `"Dr. Karthick SA (103241)"`, `"Manoj KumarRana"`, `"Prof. Sundari K"`):
-    1. Removes trailing employee IDs and brackets (`\s*\(?\d+\)?.*$`).
+  - Normalizes raw faculty strings across both portals (e.g. `"Dr. Karthick SA (103241)"`, `"Dr. Vignesh P [103158]"`, `"Manoj KumarRana"`, `"Prof. Sundari K"`):
+    1. Removes trailing employee IDs and brackets (`\s*[\(\[\-]?\s*\d+[\)\]]?.*$` and stray `[]()`).
     2. Splits accidental camelCase concatenations (`([a-z])([A-Z])` $\to$ `$1 $2`).
-    3. Strips honorific prefixes (`Dr.`, `Mr.`, `Mrs.`, `Ms.`, `Prof.`).
+    3. Ensures a space after honorifics (`Dr.`, `Mr.`, `Mrs.`, `Ms.`, `Prof.`) or strips them cleanly (`^(dr|mr|mrs|ms|prof)\.?\s*`).
   - Generates the standard deep link:
     $$\text{URL} = \text{"https://www.srmist.edu.in/staff-finder/?unfugly_faculty="} + \text{encodeURIComponent}(\text{cleanedName})$$
 - **Webapp Integration**:

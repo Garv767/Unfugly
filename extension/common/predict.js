@@ -178,20 +178,56 @@ function rebuildSlotMap(courseData, timetableJSON) {
     return { dayOrder: dayOrderSlotMap, slotToCourse };
 }
 
+function rebuildSlotMapFromUnified(courses, timetable) {
+    const dayOrderSlotMap = { '1': [], '2': [], '3': [], '4': [], '5': [] };
+    const slotToCourse = {};
+
+    if (!timetable || !Array.isArray(timetable.days)) {
+        return { dayOrder: dayOrderSlotMap, slotToCourse };
+    }
+
+    timetable.days.forEach((dayCells, index) => {
+        const currentDayOrder = String(index + 1);
+        const cells = Array.isArray(dayCells) ? dayCells : (dayCells.slots || []);
+        cells.forEach((cell) => {
+            if (typeof cell === 'string' && cell.includes('|')) {
+                const [code, slotName] = cell.split('|');
+                const tok = (slotName || '').split('/')[0].trim().toUpperCase();
+                if (!tok) return;
+                const cInfo = courses?.[code] || {};
+                const isLabSlot = /^[PL]\d+/.test(tok);
+                slotToCourse[tok] = {
+                    title: cInfo.title || code,
+                    courseType: isLabSlot ? 'Practical' : 'Theory'
+                };
+                if (dayOrderSlotMap[currentDayOrder]) {
+                    dayOrderSlotMap[currentDayOrder].push(tok);
+                }
+            }
+        });
+    });
+
+    return { dayOrder: dayOrderSlotMap, slotToCourse };
+}
+
 function runPrediction(netId, startDateStr, endDateStr, callback) {
     chrome.storage.local.get([`unfuglyData_${netId}`, 'unfuglyData_calendar'], (result) => {
         const userData     = result[`unfuglyData_${netId}`];
         const calendarWrap = result['unfuglyData_calendar'];
 
-        if (!userData?.attendanceData || !userData?.courseData || !userData?.timetableJSON) {
+        const hasUnified = Boolean(userData?.courses && userData?.timetable);
+        const hasLegacy = Boolean(userData?.courseData && userData?.timetableJSON);
+
+        if (!userData?.attendanceData || (!hasUnified && !hasLegacy)) {
             callback(null, 'Missing attendance, course, or timetable data. Please refresh your data first.');
             return;
         }
         let mergedCalendarData = {};
         if (calendarWrap) {
-            for (const semKey of Object.keys(calendarWrap)) {
-                if (calendarWrap[semKey]?.data) {
-                    Object.assign(mergedCalendarData, calendarWrap[semKey].data);
+            const semRoot = calendarWrap.semesters || calendarWrap;
+            for (const semKey of Object.keys(semRoot)) {
+                if (semRoot[semKey]?.data) {
+                    Object.assign(mergedCalendarData, semRoot[semKey].data);
                 }
             }
         }
@@ -201,10 +237,17 @@ function runPrediction(netId, startDateStr, endDateStr, callback) {
             return;
         }
 
-        const slotMap = rebuildSlotMap(userData.courseData, userData.timetableJSON);
+        const slotMap = hasUnified
+            ? rebuildSlotMapFromUnified(userData.courses, userData.timetable)
+            : rebuildSlotMap(userData.courseData, userData.timetableJSON);
+
+        const normalizedAtt = userData.attendanceData.map((a) => ({
+            ...a,
+            courseTitle: a.courseTitle || userData.courses?.[a.courseCode]?.title || a.courseCode
+        }));
 
         const predictions = predictAttendance(
-            userData.attendanceData,
+            normalizedAtt,
             slotMap,
             mergedCalendarData,
             startDateStr,
@@ -237,8 +280,9 @@ function injectPredictButton(attendancePanel, netId) {
     `;
 
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.id = 'unfugly-predict-btn';
-    btn.textContent = '✦ Predict';
+    btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block;vertical-align:-1px;margin-right:4px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>Predict';
     btn.style.cssText = `
         background: rgba(255,255,255,0.06);
         border: 1px solid rgba(255,255,255,0.15);
@@ -363,10 +407,11 @@ async function openPredictModal(netId) {
 
     const title = document.createElement('div');
     title.style.cssText = `color:#fff; font-size:1.05em; font-weight:700; letter-spacing:0.02em;`;
-    title.textContent = '✦ Predict Attendance';
+    title.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block;vertical-align:-1px;margin-right:6px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>Predict Attendance';
 
     const closeBtn = document.createElement('button');
-    closeBtn.textContent = '✕';
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'X';
     closeBtn.style.cssText = `background:transparent; border:none; color:#666; font-size:1.1em; cursor:pointer; padding:2px 6px; border-radius:6px; transition:color 0.2s;`;
     closeBtn.onmouseenter = () => closeBtn.style.color = '#fff';
     closeBtn.onmouseleave = () => closeBtn.style.color = '#666';
@@ -431,6 +476,7 @@ async function openPredictModal(netId) {
 
     // ── Run button ──
     const runBtn = document.createElement('button');
+    runBtn.type = 'button';
     runBtn.id = 'predict-run-btn';
     runBtn.textContent = 'Run Prediction';
     runBtn.style.cssText = `

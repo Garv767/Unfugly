@@ -228,6 +228,24 @@ Status legend:
   > *Status:* Pending (`[ ]`). Update `extension/popup.html` with modern dark-mode status UI, active portal session indicators, and quick-sync controls.
 - [ ] ask for refresh on extension update
   > *Status:* Pending (`[ ]`). Detect extension updates via `chrome.runtime.onInstalled` (`reason === 'update'`) / `onUpdateAvailable` and show a non-intrusive banner on active SP & Academia tabs asking the user to refresh.
+- [ ] exam result
+  > *Status:* Pending (`[ ]`). Enhance SP Examination Results page with GPA calculation, clean dark-mode layout, and data sync.
+- [ ] hostel disclaimer - data sync also
+  > *Status:* Pending (`[ ]`). Streamline Hostel Disclaimer submission/status on SP and sync hostel allocation/disclaimer state to backend.
+- [ ] scribe request
+  > *Status:* Pending (`[ ]`). Enhance SP Scribe Request page UI and state tracking.
+- [ ] gpa prediction
+  > *Status:* Pending (`[ ]`). In-extension SGPA/CGPA prediction modal using enrolled courses, credits, and simulated internal/external marks.
+- [ ] academia - sp sync
+  > *Status:* Pending (`[ ]`). Bi-directional sync from Academia's Unfuglied page to fetch SP data (exams, hall ticket, results, attendance) inline, including a **Sync SP** button directly on Academia's Unfuglied page (PRE-RELEASE REMINDER).
+- [ ] sp - academia sync refresh session check and retry
+  > *Status:* Pending (`[ ]`). Verify Academia session validity during background refresh from SP and automatically retry or prompt inline re-login on session expiry.
+- [ ] remove excess host permissions in manifest (PRE-RELEASE REMINDER)
+  > *Status:* Pending (`[ ]`). Audit and trim unused `host_permissions` in `extension/manifest.json` before publishing the next release (`3.0.1` / `3.1.0`).
+- [ ] fix popup.html and database logging (PRE-RELEASE REMINDER)
+  > *Status:* Pending (`[ ]`). Update `extension/popup.html` UI/status indicators and fix database sync logging/telemetry against the finalized v3 schema before the next release.
+- [x] extension SP <-> Academia local session sharing
+  > *Status:* Completed (`[x]`). SP Extension and Academia Extension share local browser cookie jars (`unfuglySpSession`, `unfuglyAcadSession`) via `background.js`; backend does not store portal session cookies.
 
 ---
 

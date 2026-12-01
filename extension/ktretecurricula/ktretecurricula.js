@@ -835,7 +835,7 @@
       primaryInput.dataset.unfuglyLastFilledTime = String(now);
       autoInjectCooldown = now;
 
-      showToast(`Entered OTP (${cleanCode}) ✓`);
+      showToast(`Entered OTP (${cleanCode})`);
       return true;
     } finally {
       isTypingOtp = false;

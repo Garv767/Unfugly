@@ -34,7 +34,10 @@
     }
 
     const params = new URLSearchParams(window.location.search);
-    const faculty = params.get('unfugly_faculty');
+    const rawFaculty = params.get('unfugly_faculty');
+    const faculty = rawFaculty
+        ? rawFaculty.replace(/\b(Dr|Mr|Mrs|Ms|Prof)\.\s*/gi, '$1. ').replace(/\s+/g, ' ').trim()
+        : null;
     
     if (faculty) {
         console.log(`[Unfugly] Auto-populating staff finder search for: "${faculty}"`);
@@ -75,17 +78,28 @@
                     input.value = faculty;
                 }
 
+                input.focus();
                 input.dispatchEvent(new Event('input', { bubbles: true }));
                 input.dispatchEvent(new Event('change', { bubbles: true }));
 
-                // Find submit button with fallbacks
-                const submitBtn = document.querySelector('button.submit_button, input[type="submit"], button[type="submit"]');
-                if (submitBtn) {
-                    console.log(`[Unfugly] Auto-submitting staff finder search...`);
-                    submitBtn.click();
-                } else if (input.form) {
-                    input.form.submit();
-                }
+                // Scope strictly to the Staff Finder form so we never submit the WordPress header ?s= search form
+                const targetForm = input.closest('form');
+                const submitBtn = targetForm
+                    ? targetForm.querySelector('button.submit_button[name="submit_button"], button.submit_button, button[type="submit"], input[type="submit"]')
+                    : document.querySelector('.submit_bottom_container button.submit_button');
+
+                setTimeout(() => {
+                    if (submitBtn) {
+                        console.log('[Unfugly] Clicking Staff Finder submit button...');
+                        submitBtn.click();
+                    } else if (targetForm) {
+                        if (typeof targetForm.requestSubmit === 'function') {
+                            targetForm.requestSubmit();
+                        } else {
+                            targetForm.submit();
+                        }
+                    }
+                }, 100);
 
                 setTimeout(() => {
                     badge.style.opacity = '0';

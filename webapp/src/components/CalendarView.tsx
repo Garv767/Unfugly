@@ -44,7 +44,6 @@ function formatSemesterLabel(sem: string): string {
 }
 
 const CALENDAR_CACHE_KEY = 'unfuglyData_calendar';
-const CALENDAR_META_CACHE_KEY = 'unfuglyData_calendar_meta';
 const CALENDAR_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 function isCacheFresh(lastUpdated?: string): boolean {
@@ -56,24 +55,24 @@ function isCacheFresh(lastUpdated?: string): boolean {
 function saveCalendarToStorage(semKey: string, calendarJson: any, availableSemesters?: string[]) {
   try {
     const nowIso = new Date().toISOString();
-    // 1. Maintain active semester raw JSON in unfuglyData_calendar for backward compatibility across all views
-    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify(calendarJson));
-
-    // 2. Structured multi-semester cache with timestamp in unfuglyData_calendar_meta
-    const existingMetaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
-    let meta: any = {};
-    try { if (existingMetaStr) meta = JSON.parse(existingMetaStr); } catch (_) {}
-    meta.activeSem = semKey;
-    meta.lastUpdated = nowIso;
+    const existingStr = localStorage.getItem(CALENDAR_CACHE_KEY);
+    let unified: any = {};
+    try {
+      const parsed = existingStr ? JSON.parse(existingStr) : {};
+      unified = parsed.semesters ? parsed : {};
+    } catch (_) {}
+    unified.activeSem = semKey;
+    unified.lastUpdated = nowIso;
     if (availableSemesters && Array.isArray(availableSemesters)) {
-      meta.availableSemesters = availableSemesters;
+      unified.availableSemesters = availableSemesters;
     }
-    meta.semesters = meta.semesters || {};
-    meta.semesters[semKey] = {
+    unified.semesters = unified.semesters || {};
+    unified.semesters[semKey] = {
       lastUpdated: nowIso,
       data: calendarJson
     };
-    localStorage.setItem(CALENDAR_META_CACHE_KEY, JSON.stringify(meta));
+    localStorage.setItem(CALENDAR_CACHE_KEY, JSON.stringify(unified));
+    localStorage.removeItem('unfuglyData_calendar_meta');
   } catch (_) {}
 }
 
@@ -169,7 +168,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
     let loadedFromCache = false;
 
     try {
-      const metaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
+      const metaStr = localStorage.getItem(CALENDAR_CACHE_KEY) || localStorage.getItem('unfuglyData_calendar_meta');
       const calStr = localStorage.getItem(CALENDAR_CACHE_KEY);
 
       if (metaStr) {
@@ -241,7 +240,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
 
     // Check localStorage cache with 24h freshness check
     try {
-      const metaStr = localStorage.getItem(CALENDAR_META_CACHE_KEY);
+      const metaStr = localStorage.getItem(CALENDAR_CACHE_KEY) || localStorage.getItem('unfuglyData_calendar_meta');
       if (metaStr) {
         const meta = JSON.parse(metaStr);
         const cachedSem = meta.semesters?.[semKey];

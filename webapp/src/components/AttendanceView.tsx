@@ -65,16 +65,29 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
 
            const isLocked = item.isLocked === true;
            const hoursConducted = item.hoursConducted !== undefined ? item.hoursConducted : item.totalClasses;
+           const absentHours = Number(item.absentHours ?? 0);
+           const conductedNum = parseInt(hoursConducted as string, 10);
+           const attendedNum = !isNaN(conductedNum) ? Math.max(0, conductedNum - absentHours) : 0;
+           const pct = item.percentage !== undefined
+              ? Number(item.percentage)
+              : (!isNaN(conductedNum) && conductedNum > 0 ? Number(((attendedNum / conductedNum) * 100).toFixed(2)) : 0);
+           const canSkip = item.classesToSkip !== undefined
+              ? item.classesToSkip
+              : (!isNaN(conductedNum) && conductedNum > 0 && pct >= 75 ? Math.max(0, Math.floor(attendedNum / 0.75 - conductedNum)) : 0);
+           const needAttend = item.classesToAttend !== undefined
+              ? item.classesToAttend
+              : (!isNaN(conductedNum) && conductedNum > 0 && pct < 75 ? Math.max(0, Math.ceil((0.75 * conductedNum - attendedNum) / 0.25)) : 0);
+           const resolvedTitle = data?.courses?.[item.courseCode]?.title || item.courseTitle || item.courseCode;
 
            if (isLocked) {
                marginText = 'Attendance Locked';
                marginColor = '#81c784';
-           } else if (hoursConducted !== 'N/A' && !isNaN(parseInt(hoursConducted as string))) {
-              if (item.percentage >= 75) {
-                 marginText = `Can skip: ${item.classesToSkip}`;
+           } else if (hoursConducted !== 'N/A' && !isNaN(conductedNum)) {
+              if (pct >= 75) {
+                 marginText = `Can skip: ${canSkip}`;
                  marginColor = '#81c784';
               } else {
-                 marginText = `Needs: ${item.classesToAttend}`;
+                 marginText = `Needs: ${needAttend}`;
                  marginColor = '#e57373';
               }
            }
@@ -86,10 +99,13 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
                        <div className="text-[11px] text-gray-400 mb-1 flex items-center justify-between">
                           <span>{item.courseCode}</span>
                           {(() => {
-                             if (!data?.courseData) return null;
-                             const actualCourseData = data.courseData.slotToCourse || data.courseData;
-                             const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === item.courseCode || c.courseCode === item.courseCode));
-                             const facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                             const unifiedCourse = data?.courses?.[item.courseCode];
+                             let facultyName = unifiedCourse?.faculty || null;
+                             if (!facultyName && data?.courseData) {
+                                const actualCourseData = data.courseData.slotToCourse || data.courseData;
+                                const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === item.courseCode || c.courseCode === item.courseCode));
+                                facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                             }
                              if (!facultyName) return null;
                              const staffUrl = convertFacultyNameToUrl(facultyName);
                              if (!staffUrl) return <span className="text-[10px] text-gray-400">{facultyName}</span>;
@@ -101,18 +117,18 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
                                    className="text-[10px] text-[#64b5f6] hover:text-[#90caf9] hover:underline inline-flex items-center gap-0.5 truncate max-w-[140px]"
                                    title={`Look up ${facultyName} on SRM Staff Finder`}
                                 >
-                                   <span className="truncate">{facultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                   <span className="truncate">{facultyName.replace(/\s*[\(\[]?\d+[\)\]]?.*$/, '')}</span>
                                    <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                 </a>
                              );
                           })()}
                        </div>
-                       <h3 className="font-bold text-white text-[14px] leading-tight mb-3" title={item.courseTitle}>
-                          {item.courseTitle}
+                       <h3 className="font-bold text-white text-[14px] leading-tight mb-3" title={resolvedTitle}>
+                          {resolvedTitle}
                        </h3>
                     </div>
-                    <div className={`text-lg font-bold ${item.percentage >= 75 ? 'text-[#81c784]' : 'text-[#e57373]'}`}>
-                       {item.percentage > 0 ? item.percentage.toFixed(2) : 0}%
+                    <div className={`text-lg font-bold ${pct >= 75 ? 'text-[#81c784]' : 'text-[#e57373]'}`}>
+                       {pct > 0 ? pct.toFixed(2) : 0}%
                     </div>
                  </div>
                  

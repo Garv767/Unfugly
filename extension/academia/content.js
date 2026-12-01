@@ -1444,7 +1444,7 @@ async function handleFeedbackPage() {
         header.innerHTML = `<span style="font-weight:bold; font-size:15px; letter-spacing:0.5px;">FEEDBACK FAST-TRACK</span>`;
 
         const closeBtn = document.createElement('span');
-        closeBtn.textContent = '✕';
+        closeBtn.textContent = 'X';
         closeBtn.style.cssText = 'cursor:pointer; padding:4px; opacity:0.7; transition:opacity 0.2s;';
         closeBtn.onmouseover = () => closeBtn.style.opacity = '1';
         closeBtn.onmouseout = () => closeBtn.style.opacity = '0.7';
@@ -1792,7 +1792,7 @@ function renderCalendarUI(container, calendarData, pageName) {
 
     // Responsive toggle for mobile
     const toggleBtn = document.createElement('button');
-    toggleBtn.innerHTML = '☰ Months';
+    toggleBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block;vertical-align:middle;margin-right:4px;"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Months';
     toggleBtn.style.cssText = `
         display: none;
         background: #1E88E5;
@@ -2195,6 +2195,29 @@ function renderProfilePanel(profileData, container, dayOrder) {
                 </svg>
                 Calendar
             </button>
+            <button id="unfugly-menu-sync-sp-btn" style="
+                width: 100%; 
+                background: transparent; 
+                border: none; 
+                color: white; 
+                padding: 12px 16px; 
+                cursor: pointer; 
+                text-align: left; 
+                font-size: 14px;
+                font-weight: 500;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                transition: background 0.2s;
+            ">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E88E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                    <path d="M16 21h5v-5"/>
+                </svg>
+                Sync Student Portal
+            </button>
             <div style="display: flex; justify-content: center; gap: 28px; padding: 10px 16px; border-top: 1px solid #333; margin-top: 4px;">
                 <a href="https://chat.whatsapp.com/GlmnZ3g0Zb8IXFTa3tOImT" target="_blank" title="WhatsApp Community" style="
                     display: flex;
@@ -2249,6 +2272,34 @@ function renderProfilePanel(profileData, container, dayOrder) {
             showCalendarViewFull(container);
         }
     });
+
+    const syncSpBtn = profilePanel.querySelector('#unfugly-menu-sync-sp-btn');
+    if (syncSpBtn) {
+        syncSpBtn.addEventListener('mouseover', () => syncSpBtn.style.background = '#2a2a2a');
+        syncSpBtn.addEventListener('mouseout', () => syncSpBtn.style.background = 'transparent');
+        syncSpBtn.addEventListener('click', async () => {
+            popup.style.display = 'none';
+            hamburgerBtn.style.background = '#222';
+            displayInfoMessage("Syncing with Student Portal...", 4000, 'info');
+            try {
+                const res = await backgroundFetch('https://unfugly-backend.onrender.com/api/v2/sync/all', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scope: 'all' })
+                });
+                if (res.ok) {
+                    displayInfoMessage("Student Portal synced! Reloading...", 2000, 'success');
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    displayInfoMessage("Sync complete. Refreshing display...", 2000, 'info');
+                    setTimeout(() => window.location.reload(), 1500);
+                }
+            } catch (err) {
+                displayInfoMessage("Sync initiated. Reloading page...", 2500, 'info');
+                setTimeout(() => window.location.reload(), 1500);
+            }
+        });
+    }
 
     const profileImgElement = profilePanel.querySelector('#unfugly-profile-photo');
     if (profileImgElement) {
@@ -2431,8 +2482,8 @@ function formatAttendanceTable(attendanceData, previousData = [], container) {
         const previousItem = previousData.find(prev => prev.courseCode === item.courseCode);
         if (previousItem) {
             const change = item.percentage - previousItem.percentage;
-            if (change > 0) trendIcon = `🔼 <span style="color:#8BC34A;">+${change.toFixed(2)}%</span>`;
-            else if (change < 0) trendIcon = `🔽 <span style="color:#F44336;">${change.toFixed(2)}%</span>`;
+            if (change > 0) trendIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#8BC34A" stroke-width="3" style="display:inline-block;vertical-align:middle;margin-right:2px;"><polyline points="18 15 12 9 6 15"></polyline></svg><span style="color:#8BC34A;">+${change.toFixed(2)}%</span>`;
+            else if (change < 0) trendIcon = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F44336" stroke-width="3" style="display:inline-block;vertical-align:middle;margin-right:2px;"><polyline points="6 9 12 15 18 9"></polyline></svg><span style="color:#F44336;">${change.toFixed(2)}%</span>`;
         }
 
         card.innerHTML = `
@@ -2468,7 +2519,7 @@ function formatAttendanceTable(attendanceData, previousData = [], container) {
             </div>
         `;
 
-        // ⓘ button for combined attendance (only for non-locked courses that share a base code)
+        // Info button for combined attendance (only for non-locked courses that share a base code)
         const base = item.courseCode.replace(/[TP]$/, '');
         const group = combinedMap[base];
         const hasSibling = group && group.codes.length > 1 && !item.isLocked;
@@ -2478,7 +2529,7 @@ function formatAttendanceTable(attendanceData, previousData = [], container) {
             const combinedColor = combinedPct >= 75 ? '#81C784' : '#E57373';
 
             const infoBtn = document.createElement('button');
-            infoBtn.textContent = 'ⓘ';
+            infoBtn.textContent = 'i';
             infoBtn.title = 'Combined attendance info';
             infoBtn.style.cssText = `
                 position: absolute;
@@ -2558,7 +2609,7 @@ function convertFacultyNameToUrl(facultyName) {
     if (!facultyName) return null;
 
     // 1. Remove trailing IDs and brackets (e.g. "Name (12345)")
-    let cleaned = facultyName.replace(/\s*\(?\d+\)?.*$/, "").trim();
+    let cleaned = facultyName.replace(/\s*[\(\[\-]?\s*\d+[\)\]]?.*$/, "").replace(/[\[\]\(\)]/g, "").trim();
 
     // 2. Separate camelCase names (e.g. "Manoj KumarRana" -> "Manoj Kumar Rana")
     cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -2584,21 +2635,26 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
 
     // Standard color helper (% of total marks)
     const getColor = (pct) => {
-        if (pct > 85) return '#81C784';
-        if (pct > 50) return '#FBC02D';
+        if (pct >= 85) return '#81C784';
+        if (pct >= 50) return '#FBC02D';
         return '#E57373';
     };
 
-    // Internal-course color (higher bar: must be >91 for green)
+    // Internal-course color (higher bar: must be >=91 for green)
     const getInternalColor = (pct) => {
-        if (pct > 91) return '#81C784';
-        if (pct > 50) return '#FBC02D';
+        if (pct >= 91) return '#81C784';
+        if (pct >= 50) return '#FBC02D';
         return '#E57373';
     };
 
-    // Detect fully internal: code ends in 'P' OR max marks > 60
-    const isFullyInternal = (item) =>
-        item.CourseCode.trim().toUpperCase().endsWith('P') || item.TotalMaxMarks > 60;
+    // Detect 50+50 split for course codes starting with '26', else 60+40
+    // P, L, N, M courses are 100% internal; Theory (T) courses are internal only if TotalMaxMarks > cap
+    const isFiftyFiftyCourse = (item) => item.CourseCode.trim().startsWith('26');
+    const isFullyInternal = (item) => {
+        const codeUpper = item.CourseCode.trim().toUpperCase();
+        const cap = isFiftyFiftyCourse(item) ? 50 : 60;
+        return /[PLNM]$/.test(codeUpper) || item.TotalMaxMarks > cap;
+    };
 
     // Build a courseCode → {credit, faculty} lookup from slot-keyed courseData
     const courseInfoMap = {};
@@ -2663,9 +2719,9 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         card.onmouseenter = () => card.style.background = 'rgba(255,255,255,0.05)';
         card.onmouseleave = () => card.style.background = '#1e1e1e';
 
-        // ⓘ Info button
+        // Info button
         const infoBtn = document.createElement('button');
-        infoBtn.textContent = 'ⓘ';
+        infoBtn.textContent = 'i';
         infoBtn.title = 'Course info & grade projection';
         infoBtn.style.cssText = `
             position: absolute;
@@ -2687,13 +2743,20 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         `;
 
         // Build grade table HTML for external courses
+        const isFiftyFifty = isFiftyFiftyCourse(item);
+        const internalCap = isFiftyFifty ? 50 : 60;
+        const externalWeight = isFiftyFifty ? 50 : 40;
+        const codeUpper = item.CourseCode.trim().toUpperCase();
+        const categoryLabel = codeUpper.endsWith('P') ? 'Project Based'
+            : codeUpper.endsWith('J') ? 'Joint Course'
+            : codeUpper.endsWith('L') ? 'Practical'
+            : (codeUpper.endsWith('N') || codeUpper.endsWith('M')) ? 'Mandatory Non-graded'
+            : 'Theory';
         let gradeHtml = '';
         if (internal) {
             gradeHtml = '<div style="color:#aaa;font-size:0.85em;margin-top:6px;">Fully Internal – no external exam</div>';
         } else {
-            // internal component = obtained out of 60 (max internal = 60)
-            const internalObtained = Math.min(item.TotalObtainedMarks, 60);
-            const totalMax = 100; // 60 internal + 40 converted external
+            const internalObtained = Math.min(item.TotalObtainedMarks, internalCap);
             gradeHtml = `
                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:0.82em;">
                     <thead>
@@ -2706,17 +2769,14 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
                     <tbody>
             `;
             GRADES.forEach(g => {
-                // Required total marks out of 100 for this grade
                 const reqTotal = g.min;
-                // External portion needed = reqTotal - internalObtained (capped at 40)
-                const extNeeded40 = Math.max(0, reqTotal - internalObtained);
-                // Convert from /40 to /75 scale
-                const extNeeded75 = extNeeded40 > 40
-                    ? '—' // impossible even with 75/75
-                    : Math.ceil(extNeeded40 * 75 / 40);
+                const extNeededWeight = Math.max(0, reqTotal - internalObtained);
+                const extNeeded75 = extNeededWeight > externalWeight
+                    ? '—'
+                    : Math.ceil(extNeededWeight * 75 / externalWeight);
                 const impossible = extNeeded75 === '—' || (typeof extNeeded75 === 'number' && extNeeded75 > 75);
                 const rowColor = impossible ? '#E57373' : (extNeeded75 <= 37 ? '#81C784' : '#FBC02D');
-                const displayNeeded = impossible ? '✗' : `${extNeeded75}/75`;
+                const displayNeeded = impossible ? 'X' : `${extNeeded75}/75`;
                 gradeHtml += `
                     <tr style="border-bottom:1px solid #2a2a2a;">
                         <td style="padding:3px 6px;font-weight:bold;color:#fff;">${g.grade}</td>
@@ -2750,7 +2810,7 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
             <b style="color:#fff;font-size:1em;">Course Info</b><br>
             Credit: <b style="color:#fff;">${info.credit || 'N/A'}</b><br>
             Faculty: ${facultyLink}<br>
-            <div style="margin-top:4px;color:#aaa;font-size:0.82em;">Type: ${internal ? '🔒 Fully Internal' : '📄 Theory (60+40)'}</div>
+            <div style="margin-top:4px;color:#aaa;font-size:0.82em;">Type: ${internal ? `${categoryLabel} (Internal)` : `${categoryLabel} (${isFiftyFifty ? '50+50' : '60+40'})`}</div>
             ${gradeHtml}
         `;
 

@@ -168,10 +168,7 @@ body {
 
 
 
-.container {
-  text-align: center;
-  width: 100vw;
-}
+
 
 .btn-grp::before {
   position: absolute;

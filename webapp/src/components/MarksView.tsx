@@ -35,12 +35,29 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
           ))
       ) : data.marksData?.map((item: any, i: number) => {
          const courseCode = String(item.courseCode || item.CourseCode || '').trim();
-         const courseTitle = item.courseTitle || item.CourseTitle || '';
+         const courseTitle = item.courseTitle || item.CourseTitle || data?.courses?.[courseCode]?.title || '';
          const courseType = item.courseType || item.CourseType || '';
-         const totalMaxMarks = Number(item.totalMaxMarks ?? item.TotalMaxMarks ?? 0);
-         const totalObtainedMarks = Number(item.totalObtainedMarks ?? item.TotalObtainedMarks ?? 0);
-         const isInternal = courseCode.toUpperCase().endsWith('P') || totalMaxMarks > 60;
          const components = Array.isArray(item.components) ? item.components : (Array.isArray(item.Components) ? item.Components : []);
+         const computedMax = components.reduce((s: number, c: any) => s + (parseFloat(c.max ?? c.maxMarks ?? c.MaxMarks) || 0), 0);
+         const computedObt = components.reduce((s: number, c: any) => {
+            const raw = c.obtained ?? c.obtainedMarks ?? c.ObtainedMarks;
+            return s + (raw === 'Absent' ? 0 : (parseFloat(raw) || 0));
+         }, 0);
+         const totalMaxMarks = Number(item.totalMaxMarks ?? item.TotalMaxMarks ?? computedMax);
+         const totalObtainedMarks = Number(item.totalObtainedMarks ?? item.TotalObtainedMarks ?? computedObt);
+         const isFiftyFifty = courseCode.startsWith('26');
+         const internalCap = isFiftyFifty ? 50 : 60;
+         const externalWeight = isFiftyFifty ? 50 : 40;
+         const codeUpper = courseCode.toUpperCase();
+         const isInternal = /[PLNM]$/.test(codeUpper) || totalMaxMarks > internalCap;
+         const getCourseCategoryLabel = (c: string) => {
+            if (c.endsWith('P')) return 'Project Based';
+            if (c.endsWith('J')) return 'Joint Course';
+            if (c.endsWith('L')) return 'Practical';
+            if (c.endsWith('N') || c.endsWith('M')) return 'Mandatory Non-graded';
+            return 'Theory';
+         };
+         const categoryLabel = getCourseCategoryLabel(codeUpper);
 
          return (
          <div 
@@ -105,16 +122,19 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                          >
                              <b className="text-[1em] text-white">Course Info</b><br/>
                              <span className="text-[0.85em] text-[#eee]">Credit: <b className="text-white">{(() => {
+                                if (data.courses?.[courseCode]?.credit !== undefined) return data.courses[courseCode].credit;
                                 if (!data.courseData) return 'N/A';
                                 const actualCourseData = data.courseData.slotToCourse || data.courseData;
                                 const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === courseCode || c.courseCode === courseCode));
                                 return c ? (c.Credit ?? c.credits ?? 'N/A') : 'N/A';
                              })()}</b></span><br/>
                              <span className="text-[0.85em] text-[#eee]">Faculty: {(() => {
-                                if (!data.courseData) return <span className="text-gray-400">N/A</span>;
-                                const actualCourseData = data.courseData.slotToCourse || data.courseData;
-                                const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === courseCode || c.courseCode === courseCode));
-                                const facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                                let facultyName = data.courses?.[courseCode]?.faculty || null;
+                                if (!facultyName && data.courseData) {
+                                    const actualCourseData = data.courseData.slotToCourse || data.courseData;
+                                    const c = (Object.values(actualCourseData) as any[]).find((c: any) => c && (c['Course Code'] === courseCode || c.courseCode === courseCode));
+                                    facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
+                                }
                                 if (!facultyName) return <span className="text-gray-400">N/A</span>;
                                 const staffUrl = convertFacultyNameToUrl(facultyName);
                                 if (!staffUrl) return <span className="text-gray-200">{facultyName}</span>;
@@ -134,8 +154,8 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                              <div className="mt-1 text-[#aaa] text-[0.82em] flex items-center gap-1.5">
                                 <span className="text-gray-400">Type:</span> 
                                 {isInternal 
-                                   ? <span className="flex items-center gap-1 text-gray-200"><Lock size={12} className="text-[#FBC02D]" /> Fully Internal</span> 
-                                   : <span className="flex items-center gap-1 text-gray-200"><FileText size={12} className="text-[#64b5f6]" /> Theory (60+40)</span>
+                                   ? <span className="flex items-center gap-1 text-gray-200"><Lock size={12} className="text-[#FBC02D]" /> {categoryLabel} (Internal)</span> 
+                                   : <span className="flex items-center gap-1 text-gray-200"><FileText size={12} className="text-[#64b5f6]" /> {categoryLabel} ({isFiftyFifty ? '50+50' : '60+40'})</span>
                                 }
                              </div>
                              
@@ -151,10 +171,10 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                          { grade: 'C', min: 50 }
                                       ].map(g => {
                                          const internalObtained = components.length > 0
-                                            ? components.reduce((sum: number, c: any) => sum + (parseFloat(c.obtainedMarks || c.ObtainedMarks) || 0), 0)
+                                            ? components.reduce((sum: number, c: any) => sum + (parseFloat(c.obtained ?? c.obtainedMarks ?? c.ObtainedMarks) || 0), 0)
                                             : 0;
-                                         const extNeeded40 = Math.max(0, g.min - internalObtained);
-                                         const extNeeded75 = extNeeded40 > 40 ? '—' : Math.ceil(extNeeded40 * 75 / 40);
+                                         const extNeededWeight = Math.max(0, g.min - internalObtained);
+                                         const extNeeded75 = extNeededWeight > externalWeight ? '—' : Math.ceil((extNeededWeight * 75) / externalWeight);
                                          const impossible = extNeeded75 === '—' || (typeof extNeeded75 === 'number' && extNeeded75 > 75);
                                          const rowColor = impossible ? '#E57373' : (extNeeded75 > 70 ? '#FBC02D' : '#81C784');
                                          const displayNeeded = impossible ? <X size={14} className="inline-block" /> : `${extNeeded75}/75`;
@@ -203,9 +223,9 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
              {components.length > 0 && (
                 <div className="flex flex-wrap gap-[8px] relative z-0">
                    {components.map((comp: any, j: number) => {
-                      const obtainedRaw = comp.obtainedMarks ?? comp.ObtainedMarks;
-                      const maxRaw = comp.maxMarks ?? comp.MaxMarks;
-                      const compName = comp.componentName || comp.ComponentName || `Component ${j + 1}`;
+                      const obtainedRaw = comp.obtained ?? comp.obtainedMarks ?? comp.ObtainedMarks;
+                      const maxRaw = comp.max ?? comp.maxMarks ?? comp.MaxMarks;
+                      const compName = comp.name || comp.componentName || comp.ComponentName || `Component ${j + 1}`;
                       const isAbsent = obtainedRaw === 'Absent';
                       const obtained = parseFloat(obtainedRaw);
                       const max = parseFloat(maxRaw);

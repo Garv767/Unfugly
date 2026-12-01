@@ -84,6 +84,31 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handleGetSpCookies(sendResponse);
     return true;
   }
+
+  if (request.action === "sync_academia_timetable") {
+    handleSyncAcademiaTimetable(request, sendResponse);
+    return true;
+  }
+
+  if (request.action === "login_and_sync_academia") {
+    handleLoginAndSyncAcademia(request, sendResponse);
+    return true;
+  }
+
+  if (request.action === "sync_user_overrides") {
+    handleSyncUserOverrides(request, sendResponse);
+    return true;
+  }
+
+  if (request.action === "push_unified_sync") {
+    handlePushUnifiedSync(request, sendResponse);
+    return true;
+  }
+
+  if (request.action === "track_analytics") {
+    handleTrackAnalytics(request, sendResponse);
+    return true;
+  }
 });
 
 let creatingOffscreenPromise = null;
@@ -294,15 +319,22 @@ async function handleCaptureAndSyncSpSession(request, sendResponse) {
       return;
     }
 
-    // Cache cookies in chrome.storage.local (exactly like Academia flow)
+    // Cache consolidated SP session in chrome.storage.local
+    const capturedAt = Date.now();
     chrome.storage.local.set({
+      unfuglySpSession: {
+        cookies: cookieHeader,
+        valid: true,
+        lastCaptured: capturedAt,
+        netId: netId || ''
+      },
       unfuglySpCookies: cookieHeader,
-      unfuglySpLastCaptured: Date.now(),
+      unfuglySpLastCaptured: capturedAt,
       unfuglyNetId: netId || '',
       unfuglySpSessionValid: true
     });
 
-    // Transmit session to Unfugly backend for extension auth & profile sync
+    // Transmit session to Unfugly backend for extension auth & shared session cache
     try {
       fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
         method: 'POST',
@@ -313,7 +345,8 @@ async function handleCaptureAndSyncSpSession(request, sendResponse) {
         body: JSON.stringify({
           netId: netId || '',
           cookies: cookieHeader,
-          timestamp: Date.now()
+          appVersion: chrome.runtime.getManifest().version,
+          timestamp: capturedAt
         })
       }).catch(() => {});
     } catch (_) {}
@@ -338,10 +371,10 @@ async function handleSyncExamSeats(request, sendResponse) {
     }
 
     // STRICT AUTHENTICATION GATE:
-    // Only persist data when authenticated!
-    const storage = await chrome.storage.local.get(['unfuglySpSessionValid', 'unfuglyNetId']);
-    const isAuthenticated = storage.unfuglySpSessionValid === true;
-    const netId = (storage.unfuglyNetId || request.netId || '').trim().toLowerCase();
+    const storage = await chrome.storage.local.get(['unfuglySpSession', 'unfuglySpSessionValid', 'unfuglyNetId', 'unfuglySpCookies']);
+    const isAuthenticated = (storage.unfuglySpSession?.valid === true) || (storage.unfuglySpSessionValid === true);
+    const spCookies = storage.unfuglySpSession?.cookies || storage.unfuglySpCookies || '';
+    const netId = (storage.unfuglySpSession?.netId || storage.unfuglyNetId || request.netId || '').trim().toLowerCase();
 
     if (!isAuthenticated || !netId || /^ra\d/i.test(netId)) {
       sendResponse({
@@ -352,22 +385,16 @@ async function handleSyncExamSeats(request, sendResponse) {
       return;
     }
 
-    // 1. Update in chrome.storage.local
-    chrome.storage.local.get(['unfuglyExamSeats'], (res) => {
-      const current = res.unfuglyExamSeats || {};
-      Object.assign(current, examSeats);
-      chrome.storage.local.set({ unfuglyExamSeats: current });
-    });
-
-    // 2. Sync to Unfugly backend (appends to user_academic_overrides.exam_seats)
+    // Sync to Unfugly backend (persists to user_academic_overrides.details_json.examSeats)
     fetch('https://unfugly-backend.onrender.com/api/v2/sync/user-overrides', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        ...(spCookies ? { 'x-sp-cookies': spCookies } : {})
       },
       body: JSON.stringify({
-        netId: netId,
-        exam_seats: examSeats
+        netId,
+        examSeats
       })
     }).catch(() => {});
 
@@ -390,5 +417,305 @@ async function handleGetSpCookies(sendResponse) {
     sendResponse({ cookies: combined, authenticated: true, netId: session.unfuglyNetId });
   } catch (err) {
     sendResponse({ cookies: [], authenticated: false, error: err.message });
+  }
+}
+
+/**
+ * Saves & reuses the Academia cookie jar and fetches My_Time_Table + Unified_Time_Table
+ * directly from Academia inside the extension service worker.
+ */
+async function handleSyncAcademiaTimetable(request, sendResponse) {
+  try {
+    // 1. Capture & persist Academia + Zoho cookies into cookie jar
+    const [acadCookies, zohoComCookies, zohoInCookies] = await Promise.all([
+      chrome.cookies.getAll({ domain: "academia.srmist.edu.in" }),
+      chrome.cookies.getAll({ domain: "zoho.com" }),
+      chrome.cookies.getAll({ domain: "zoho.in" })
+    ]);
+    const cookieJar = [...acadCookies, ...zohoComCookies, ...zohoInCookies];
+    if (cookieJar.length > 0) {
+      await chrome.storage.local.set({
+        unfuglyAcadSession: {
+          cookies: cookieJar,
+          lastCaptured: Date.now()
+        },
+        unfuglyAcademiaCookieJar: cookieJar,
+        unfuglyAcademiaLastCaptured: Date.now()
+      });
+    }
+
+    // 2. Fetch Course Registration / My Time Table payload
+    const courseRegUrl = 'https://academia.srmist.edu.in/srm_university/academia-academic-services/page/My_Time_Table_2023_24';
+    const courseRes = await fetch(courseRegUrl, {
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+
+    if (!courseRes.ok) {
+      sendResponse({ success: false, needsLogin: true, loginUrl: 'https://academia.srmist.edu.in/' });
+      return;
+    }
+
+    const courseRegRaw = await courseRes.text();
+    if (!courseRegRaw.includes('pageSanitizer.sanitize') && !courseRegRaw.includes('course_tbl')) {
+      sendResponse({ success: false, needsLogin: true, loginUrl: 'https://academia.srmist.edu.in/' });
+      return;
+    }
+
+    // Security Check: Ensure logged-in Academia user matches the current SP student by Registration Number
+    // Note: Do NOT match arbitrary @srmist.edu.in emails on the page, as Faculty Advisor emails (e.g. premkumm1@) appear in course_tbl/header!
+    const expectedRegNo = (request.regNo || '').trim().toUpperCase();
+    const acadRegMatch = courseRegRaw.match(/\b(RA\d{11,15})\b/i);
+    const acadRegNo = acadRegMatch ? acadRegMatch[1].toUpperCase() : null;
+
+    if (expectedRegNo && acadRegNo && acadRegNo !== expectedRegNo) {
+      sendResponse({
+        success: false,
+        needsLogin: true,
+        wrongUser: true,
+        error: `Academia session (${acadRegNo}) does not match current SP student (${expectedRegNo}). Please sign in with your own account.`
+      });
+      return;
+    }
+
+    // 3. Detect Batch (1 or 2) from payload; default to '1'
+    let batch = '1';
+    const batchMatch = courseRegRaw.match(/Batch\\x22[^>]*>\\s*<font[^>]*>\\s*(\\d)/i) ||
+                       courseRegRaw.match(/Batch[^0-9]{1,40}([12])\b/i);
+    if (batchMatch && (batchMatch[1] === '1' || batchMatch[1] === '2')) {
+      batch = batchMatch[1];
+    }
+
+    // 4. Fetch Unified Timetable for detected batch
+    const unifiedUrl = batch === '2'
+      ? 'https://academia.srmist.edu.in/srm_university/academia-academic-services/page/Unified_Time_Table_2025_batch_2'
+      : 'https://academia.srmist.edu.in/srm_university/academia-academic-services/page/Unified_Time_Table_2025_Batch_1';
+
+    const unifiedRes = await fetch(unifiedUrl, {
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+
+    if (!unifiedRes.ok) {
+      sendResponse({ success: false, error: `Unified timetable fetch failed (${unifiedRes.status})` });
+      return;
+    }
+
+    const unifiedTtRaw = await unifiedRes.text();
+    sendResponse({
+      success: true,
+      batch,
+      courseRegRaw,
+      unifiedTtRaw
+    });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+/**
+ * Performs inline Academia Zoho SSO login inside the extension service worker
+ * (matching backend academiaAuth.js) and immediately syncs the timetable.
+ */
+async function handleLoginAndSyncAcademia(request, sendResponse) {
+  const ZOHO_ORG_ID = '10002227248';
+  const ACADEMIA_BASE = 'https://academia.srmist.edu.in';
+  const REDIRECT_URL = `${ACADEMIA_BASE}/portal/academia-academic-services/redirectFromLogin`;
+
+  try {
+    // Enforce NetID lock: if SP NetID is known, force login to that student's own @srmist.edu.in account
+    const lockedNetId = (request.netId || '').trim().toLowerCase();
+    let email = (lockedNetId && lockedNetId !== 'student')
+      ? `${lockedNetId}@srmist.edu.in`
+      : (request.email || '').trim();
+    const password = request.password || '';
+    if (!email || !password) {
+      sendResponse({ success: false, error: 'Email/NetID and password are required.' });
+      return;
+    }
+    if (!email.includes('@')) {
+      email = `${email}@srmist.edu.in`;
+    }
+
+    const signinUrl = `${ACADEMIA_BASE}/accounts/p/${ZOHO_ORG_ID}/signin?hide_fp=true&orgtype=40&service_language=en&css_url=/49910842/academia-academic-services/downloadPortalCustomCss/login&dcc=true&serviceurl=${encodeURIComponent(REDIRECT_URL)}`;
+
+    // 1. Initial sign-in landing to populate iamcsr CSRF cookie
+    await fetch(signinUrl, { credentials: 'include' });
+    const iamcsrCookie = await chrome.cookies.get({ url: ACADEMIA_BASE, name: 'iamcsr' });
+    const iamcsr = iamcsrCookie ? iamcsrCookie.value : '';
+
+    // 2. Lookup student email
+    const cliTime = Date.now();
+    const lookupUrl = `${ACADEMIA_BASE}/accounts/p/40-${ZOHO_ORG_ID}/signin/v2/lookup/${encodeURIComponent(email)}`;
+    const lookupRes = await fetch(lookupUrl, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'X-ZCSRF-TOKEN': `iamcsrcoo=${iamcsr}`
+      },
+      body: `mode=primary&cli_time=${cliTime}&orgtype=40&service_language=en&serviceurl=${encodeURIComponent(REDIRECT_URL)}`
+    });
+
+    const lookupData = await lookupRes.json().catch(() => null);
+    if (!lookupData || lookupData.status_code === 400 || !lookupData.lookup) {
+      sendResponse({ success: false, error: lookupData?.message || 'Student account not found on Academia.' });
+      return;
+    }
+    if (lookupData.captcha) {
+      sendResponse({ success: false, error: 'Academia captcha challenged. Please retry in a moment.' });
+      return;
+    }
+
+    const userId = lookupData.lookup.identifier || lookupData.lookup.user_id;
+    const digest = lookupData.lookup.digest || '';
+
+    // 3. Submit password
+    let passwordUrl = `${ACADEMIA_BASE}/accounts/p/40-${ZOHO_ORG_ID}/signin/v2/primary/${userId}/password?cli_time=${cliTime}&orgtype=40&service_language=en&serviceurl=${encodeURIComponent(REDIRECT_URL)}`;
+    if (digest) passwordUrl += `&digest=${encodeURIComponent(digest)}`;
+
+    const passRes = await fetch(passwordUrl, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json;charset=UTF-8',
+        'X-ZCSRF-TOKEN': `iamcsrcoo=${iamcsr}`
+      },
+      body: JSON.stringify({ passwordauth: { password } })
+    });
+
+    const passData = await passRes.json().catch(() => ({}));
+    if (passData.status_code && passData.status_code >= 400) {
+      sendResponse({ success: false, error: passData.localized_message || passData.message || 'Incorrect Academia password.' });
+      return;
+    }
+
+    let redirectUri = passData.passwordauth?.redirect_uri;
+
+    // 4. Handle 3rd session concurrency hard blocker (block-sessions)
+    if (passData.passwordauth?.code === 'SI303' || redirectUri?.includes('block-sessions')) {
+      await fetch(`${ACADEMIA_BASE}/accounts/p/40-${ZOHO_ORG_ID}/webclient/v1/announcement/pre/blocksessions`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          'X-ZCSRF-TOKEN': `iamcsrcoo=${iamcsr}`
+        }
+      });
+      await fetch(`${ACADEMIA_BASE}/accounts/p/40-${ZOHO_ORG_ID}/preannouncement/block-sessions/next`, {
+        credentials: 'include'
+      });
+      redirectUri = REDIRECT_URL;
+    }
+
+    // 5. Handle 2nd session concurrency reminder
+    if (passData.passwordauth?.code === 'POST_ANNOUCEMENT_REDIRECTION' || redirectUri?.includes('sessions-reminder')) {
+      await fetch(`${ACADEMIA_BASE}/accounts/p/40-${ZOHO_ORG_ID}/announcement/sessions-reminder/next?status=1&serviceurl=${encodeURIComponent(REDIRECT_URL)}&service_language=en&orgtype=40`, {
+        credentials: 'include'
+      });
+      redirectUri = REDIRECT_URL;
+    }
+
+    // 6. Land on redirectFromLogin to finalize session cookies
+    await fetch(redirectUri || REDIRECT_URL, { credentials: 'include' });
+
+    // 7. Immediately fetch timetable & save cookie jar
+    await handleSyncAcademiaTimetable(request, sendResponse);
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handleSyncUserOverrides(request, sendResponse) {
+  try {
+    const storage = await chrome.storage.local.get(['unfuglySpSession', 'unfuglySpSessionValid', 'unfuglySpCookies', 'unfuglyNetId']);
+    const spCookies = storage.unfuglySpSession?.cookies || storage.unfuglySpCookies || '';
+    const netId = (request.netId || storage.unfuglySpSession?.netId || storage.unfuglyNetId || '').trim().toLowerCase();
+    if (!netId || netId === 'student' || !spCookies) {
+      sendResponse({ success: false, error: 'Unauthenticated session' });
+      return;
+    }
+
+    const res = await fetch('https://unfugly-backend.onrender.com/api/v2/sync/user-overrides', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-sp-cookies': spCookies
+      },
+      body: JSON.stringify({
+        netId,
+        ...(request.overrides || {})
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    sendResponse({ success: res.ok, ...data });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handlePushUnifiedSync(request, sendResponse) {
+  try {
+    const storage = await chrome.storage.local.get(['unfuglySpSession', 'unfuglySpCookies', 'unfuglyNetId']);
+    const spCookies = storage.unfuglySpSession?.cookies || storage.unfuglySpCookies || '';
+    const netId = (request.netId || storage.unfuglySpSession?.netId || storage.unfuglyNetId || '').trim().toLowerCase();
+    if (!netId || netId === 'student' || !spCookies) {
+      sendResponse({ success: false, error: 'Unauthenticated session' });
+      return;
+    }
+
+    const res = await fetch('https://unfugly-backend.onrender.com/api/v2/sync/extension-push', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-sp-cookies': spCookies
+      },
+      body: JSON.stringify({
+        netId,
+        profileData: request.profileData || null,
+        courses: request.courses || null,
+        timetable: request.timetable || null,
+        overrides: request.overrides || null,
+        source: request.source || 'sp_extension',
+        appVersion: chrome.runtime.getManifest().version
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    sendResponse({ success: res.ok, ...data });
+  } catch (err) {
+    sendResponse({ success: false, error: err.message });
+  }
+}
+
+async function handleTrackAnalytics(request, sendResponse) {
+  try {
+    const storage = await chrome.storage.local.get(['unfuglySpSession', 'unfuglySpCookies', 'unfuglyAcadSession', 'unfuglyNetId']);
+    const spCookies = storage.unfuglySpSession?.cookies || storage.unfuglySpCookies || '';
+    const acadCookies = Array.isArray(storage.unfuglyAcadSession?.cookies)
+      ? storage.unfuglyAcadSession.cookies.map(c => `${c.name}=${c.value}`).join('; ')
+      : '';
+    const netId = (request.netId || storage.unfuglySpSession?.netId || storage.unfuglyNetId || '').trim().toLowerCase();
+    if (!netId || netId === 'student' || (!spCookies && !acadCookies)) {
+      sendResponse({ success: false });
+      return;
+    }
+
+    await fetch('https://unfugly-backend.onrender.com/api/v2/analytics/track', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(spCookies ? { 'x-sp-cookies': spCookies } : { 'x-academia-cookies': acadCookies })
+      },
+      body: JSON.stringify({
+        netId,
+        eventType: request.eventType,
+        source: request.source || 'sp_extension',
+        appVersion: chrome.runtime.getManifest().version,
+        meta: request.meta || {}
+      })
+    }).catch(() => {});
+    sendResponse({ success: true });
+  } catch (_) {
+    sendResponse({ success: false });
   }
 }
