@@ -252,7 +252,7 @@ export default function ExamsPage() {
   }, []);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 w-full pb-24 lg:pb-12">
+    <div className="w-full pb-36 lg:pb-12">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
         <button
@@ -276,7 +276,7 @@ export default function ExamsPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6">
+      <main className="max-w-4xl w-full mx-auto px-4 mt-6 space-y-6 pb-8">
         {/* Top Hall Ticket Status Banner */}
         <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md ${
           hallTicket?.isIssued 
