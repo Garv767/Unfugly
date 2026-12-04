@@ -131,7 +131,6 @@ export default function Dashboard() {
       if (cachedData.profileData || cachedData.attendanceData || cachedData.marksData || cachedData.timetableHTML) {
         const targetKey = `unfuglyData_${cachedData.netId}`;
         const dataToSave = { ...cachedData };
-        delete dataToSave.netId;
         delete dataToSave.timetableHTML;
         localStorage.setItem(targetKey, JSON.stringify(dataToSave));
       }
@@ -323,8 +322,17 @@ export default function Dashboard() {
           setIsBgScraping(false);
           sessionStorage.setItem('unfugly_bg_scraped', '1');
 
-          // Save back to DB only if we got useful new data and have a valid netId
+          // Persist fresh mergedData to localStorage so profile/other pages see latest data immediately
           const saveNetId = mergedData.netId || net_id;
+          if (saveNetId && (mergedData.profileData || mergedData.attendanceData)) {
+            try {
+              const cacheCopy = { ...mergedData, netId: saveNetId };
+              delete cacheCopy.timetableHTML;
+              localStorage.setItem(`unfuglyData_${saveNetId}`, JSON.stringify(cacheCopy));
+            } catch (e) {}
+          }
+
+          // Save back to DB only if we got useful new data and have a valid netId
           if (saveNetId && mergedData.profileData?.name) {
             authFetch(`${API_URL}/api/v1/user/save`, {
               method:      'POST',

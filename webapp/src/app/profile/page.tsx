@@ -32,15 +32,25 @@ export default function ProfilePage() {
   useEffect(() => {
     // 1. Instant load from localStorage
     const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+    const cachedNetId = netIdKey ? netIdKey.replace('unfuglyData_', '') : '';
     if (netIdKey) {
       const cachedStr = localStorage.getItem(netIdKey);
       if (cachedStr) {
         try {
           const parsed = JSON.parse(cachedStr);
-          setProfileData(parsed?.profileData || null);
-          setNetId(parsed?.netId || '');
+          if (parsed?.profileData) setProfileData(parsed.profileData);
+          setNetId(parsed?.netId || cachedNetId);
         } catch (e) {}
       }
+    }
+
+    const cachedAuthStr = localStorage.getItem('unfugly_auth_profile');
+    if (cachedAuthStr) {
+      try {
+        const parsedAuth = JSON.parse(cachedAuthStr);
+        setAuthProfile(parsedAuth);
+        if (!netIdKey && parsedAuth?.userNetId) setNetId(parsedAuth.userNetId);
+      } catch (e) {}
     }
 
     const cachedCal = localStorage.getItem('unfuglyData_calendar');
@@ -50,23 +60,47 @@ export default function ProfilePage() {
       } catch (e) {}
     }
 
-    // 2. Fetch fresh user data & auth status
+    // 2. Fetch fresh user data & auth status, and persist to localStorage
     authFetch(`${API_URL}/api/v2/user/data`)
-      .then(res => res.json())
+      .then(res => res.ok ? res.json() : null)
       .then(d => {
-        if (d.success && d.profileData) {
+        if (d && d.success && d.profileData) {
           setProfileData(d.profileData);
-          if (d.netId) setNetId(d.netId);
+          const resolvedNetId = d.netId || cachedNetId;
+          if (resolvedNetId) {
+            setNetId(resolvedNetId);
+            try {
+              const targetKey = `unfuglyData_${resolvedNetId}`;
+              const existingRaw = localStorage.getItem(targetKey);
+              const existing = existingRaw ? JSON.parse(existingRaw) : {};
+              const updated = { ...existing, ...d };
+              delete updated.timetableHTML;
+              localStorage.setItem(targetKey, JSON.stringify(updated));
+            } catch (e) {}
+          }
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
 
     authFetch(`${API_URL}/api/v2/auth/me`)
-      .then(res => res.json())
+      .then(res => res.ok ? res.json() : null)
       .then(d => {
-        if (d.profile) {
+        if (d && d.profile) {
           setAuthProfile(d.profile);
+          try {
+            localStorage.setItem('unfugly_auth_profile', JSON.stringify(d.profile));
+          } catch (e) {}
+          setProfileData((prev: any) => prev || {
+            name: d.profile.name,
+            registrationNo: d.profile.registrationNo,
+            programmeBranch: d.profile.programmeBranch,
+            section: d.profile.section,
+            semester: d.profile.semester,
+            batchYear: d.profile.batchYear,
+            hasAcademiaAccess: d.profile.hasAcademiaAccess
+          });
+          if (d.profile.userNetId) setNetId(prev => prev || d.profile.userNetId);
         }
       })
       .catch(() => {});
