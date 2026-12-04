@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Lock, FileText, X, ExternalLink } from 'lucide-react';
-import { convertFacultyNameToUrl } from '@/utils/staffFinder';
+import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
 
 export default function MarksView({ data, isBgScraping }: { data: any, isBgScraping: boolean }) {
   const [hoveredCardIndex, setHoveredCardIndex] = useState<number | null>(null);
@@ -136,17 +136,18 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                     facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
                                 }
                                 if (!facultyName) return <span className="text-gray-400">N/A</span>;
+                                const cleanFaculty = formatFacultyName(facultyName);
                                 const staffUrl = convertFacultyNameToUrl(facultyName);
-                                if (!staffUrl) return <span className="text-gray-200">{facultyName}</span>;
+                                if (!staffUrl) return <span className="text-gray-200">{cleanFaculty}</span>;
                                 return (
                                    <a 
                                       href={staffUrl} 
                                       target="_blank" 
                                       rel="noopener noreferrer"
                                       className="text-[#64b5f6] hover:text-[#90caf9] hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
-                                      title={`Look up ${facultyName} on SRM Staff Finder`}
+                                      title={`Look up ${cleanFaculty} on SRM Staff Finder`}
                                    >
-                                      {facultyName}
+                                      {cleanFaculty}
                                       <ExternalLink size={11} className="inline opacity-80" />
                                    </a>
                                 );

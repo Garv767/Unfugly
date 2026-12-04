@@ -5,6 +5,16 @@
  * to automatically search and display cabin number, email, phone, and department.
  */
 
+export function formatFacultyName(facultyName: string | null | undefined): string {
+  if (!facultyName) return '';
+  return facultyName
+    .replace(/\s*[\(\[]\s*\d*[\)\]]?.*$/, '')
+    .replace(/\s*-\s*\d+.*$/, '')
+    .replace(/\s+\d{4,}.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function convertFacultyNameToUrl(facultyName: string | null | undefined): string | null {
   if (!facultyName) return null;
   const trimmed = facultyName.trim();
@@ -21,8 +31,8 @@ export function convertFacultyNameToUrl(facultyName: string | null | undefined):
     return null;
   }
 
-  // 1. Remove trailing IDs and brackets (e.g. "Name (12345)" or "Name - 103241")
-  let cleaned = trimmed.replace(/\s*\(?\d+\)?.*$/, '').trim();
+  // 1. Remove trailing IDs and brackets (e.g. "Name [ 102991 ]", "Name (12345)", or "Name - 103241")
+  let cleaned = formatFacultyName(trimmed);
 
   // 2. Separate glued camelCase names (e.g. "Manoj KumarRana" -> "Manoj Kumar Rana")
   cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2');

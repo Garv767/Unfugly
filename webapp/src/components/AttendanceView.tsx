@@ -3,7 +3,7 @@
 import AttendancePredict from './AttendancePredict';
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
-import { convertFacultyNameToUrl } from '@/utils/staffFinder';
+import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
 
 export default function AttendanceView({ data, isBgScraping }: { data: any, isBgScraping: boolean }) {
   const [isMobile, setIsMobile] = useState(false);
@@ -31,7 +31,12 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
   }, []); // mount-only
 
   const safeData = data || { attendanceData: [], courseData: {}, marksData: [] };
-  const predictComponent = <AttendancePredict attendanceData={safeData.attendanceData} courseData={safeData.courseData} />;
+  const filteredAttendanceData = (safeData.attendanceData || []).filter((item: any) => {
+    const code = (item?.courseCode || item?.course_code || '').toString().trim().toLowerCase();
+    const title = (item?.courseTitle || item?.course_title || '').toString().trim().toLowerCase();
+    return code !== 'total' && title !== 'total';
+  });
+  const predictComponent = <AttendancePredict attendanceData={filteredAttendanceData} courseData={safeData.courseData} />;
   
 
   return (
@@ -43,7 +48,7 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
       
       {portalNode ? createPortal(predictComponent, portalNode) : null}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {(!safeData.attendanceData || safeData.attendanceData.length === 0) && isBgScraping ? (
+        {(!filteredAttendanceData || filteredAttendanceData.length === 0) && isBgScraping ? (
             Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="rounded-xl p-4 shadow-lg bg-[#1e1e1e] border border-[#333] h-[140px] animate-pulse flex flex-col justify-between">
                     <div className="flex justify-between">
@@ -57,7 +62,7 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
                     </div>
                 </div>
             ))
-        ) : safeData.attendanceData?.map((item: any, i: number) => {
+        ) : filteredAttendanceData.map((item: any, i: number) => {
            let bgColor = '#1e1e1e';
            let borderColor = '#333';
            let marginText = '';
@@ -93,11 +98,11 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
            }
 
            return (
-              <div key={i} className="rounded-xl p-4 shadow-lg flex flex-col justify-between" style={{ backgroundColor: bgColor, border: `1px solid ${borderColor}` }}>
-                 <div className="flex justify-between items-start mb-2">
-                    <div className="flex-1 pr-2">
-                       <div className="text-[11px] text-gray-400 mb-1 flex items-center justify-between">
-                          <span>{item.courseCode}</span>
+              <div key={i} className="rounded-xl p-4 shadow-lg flex flex-col justify-between overflow-hidden" style={{ backgroundColor: bgColor, border: `1px solid ${borderColor}` }}>
+                 <div className="flex justify-between items-start gap-2 mb-2">
+                    <div className="flex-1 min-w-0 pr-1">
+                       <div className="text-[11px] text-gray-400 mb-1 flex items-center justify-between gap-2 min-w-0">
+                          <span className="shrink-0">{item.courseCode}</span>
                           {(() => {
                              const unifiedCourse = data?.courses?.[item.courseCode];
                              let facultyName = unifiedCourse?.faculty || null;
@@ -107,27 +112,28 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
                                 facultyName = c ? (c['Faculty Name'] || c.facultyName) : null;
                              }
                              if (!facultyName) return null;
+                             const cleanFaculty = formatFacultyName(facultyName);
                              const staffUrl = convertFacultyNameToUrl(facultyName);
-                             if (!staffUrl) return <span className="text-[10px] text-gray-400">{facultyName}</span>;
+                             if (!staffUrl) return <span className="text-[10px] text-gray-400 truncate">{cleanFaculty}</span>;
                              return (
                                 <a 
                                    href={staffUrl} 
                                    target="_blank" 
                                    rel="noopener noreferrer" 
-                                   className="text-[10px] text-[#64b5f6] hover:text-[#90caf9] hover:underline inline-flex items-center gap-0.5 truncate max-w-[140px]"
-                                   title={`Look up ${facultyName} on SRM Staff Finder`}
+                                   className="text-[10px] text-[#64b5f6] hover:text-[#90caf9] hover:underline inline-flex items-center gap-0.5 truncate min-w-0"
+                                   title={`Look up ${cleanFaculty} on SRM Staff Finder`}
                                 >
-                                   <span className="truncate">{facultyName.replace(/\s*[\(\[]?\d+[\)\]]?.*$/, '')}</span>
+                                   <span className="truncate">{cleanFaculty}</span>
                                    <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70 shrink-0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                 </a>
                              );
                           })()}
                        </div>
-                       <h3 className="font-bold text-white text-[14px] leading-tight mb-3" title={resolvedTitle}>
+                       <h3 className="font-bold text-white text-[14px] leading-tight mb-3 break-words" title={resolvedTitle}>
                           {resolvedTitle}
                        </h3>
                     </div>
-                    <div className={`text-lg font-bold ${pct >= 75 ? 'text-[#81c784]' : 'text-[#e57373]'}`}>
+                    <div className={`text-lg font-bold shrink-0 whitespace-nowrap ${pct >= 75 ? 'text-[#81c784]' : 'text-[#e57373]'}`}>
                        {pct > 0 ? pct.toFixed(2) : 0}%
                     </div>
                  </div>

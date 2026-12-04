@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import html2canvas from 'html2canvas';
 import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
-import { convertFacultyNameToUrl } from '@/utils/staffFinder';
+import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -486,8 +486,11 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                     let cleanTitle = rawSlotTitle.replace(/\s*\([^)]*\)$/, '').trim();
 
                     const actualCourseData: Record<string, any> = courseData || {};
-                    const cleanCodeUpper = slotCode.split('/')[0].trim().toUpperCase();
-                    const mappedCourse = actualCourseData[cleanCodeUpper] || actualCourseData[cleanTitle.toUpperCase()] || null;
+                    const slotTokens = String(slotCode).split(/[/+\s,]+/).map((t: string) => t.trim().toUpperCase()).filter(Boolean);
+                    const mappedCourse = slotTokens.map((tk: string) => actualCourseData[tk]).find(Boolean)
+                        || (slot.courseCode ? actualCourseData[String(slot.courseCode).toUpperCase()] : null)
+                        || actualCourseData[cleanTitle.toUpperCase()]
+                        || null;
 
                     const hasExplicitClass = slot.hasClass === true;
                     const hasRoom = Boolean(slot.classroom && slot.classroom.trim() !== '' && slot.classroom !== 'TBA');
@@ -510,7 +513,10 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                     } else if (isActiveClass) {
                         if (mappedCourse) {
                             displayTitle = mappedCourse['Course Title'] || mappedCourse.title || displayTitle;
-                            displayRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom || displayRoom;
+                            const mappedRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom;
+                            if (!displayRoom || displayRoom === 'TBA / Online' || displayRoom.trim() === '') {
+                                displayRoom = mappedRoom || displayRoom;
+                            }
                         }
 
                         if (!displayRoom || displayRoom.trim() === '' || displayRoom.toLowerCase() === 'to be alloted' || displayRoom.toLowerCase() === 'tba' || displayRoom.toLowerCase() === 'null') {
@@ -539,8 +545,9 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
 
                     // Hover shows clean slot name without brackets (a,b,c,d)
                     const tooltipSlot = (slotCode || cleanTitle).replace(/\s*\([^)]*\)/g, '').trim();
-                    const facultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
-                    const staffUrl = convertFacultyNameToUrl(facultyName);
+                    const rawFacultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
+                    const facultyName = rawFacultyName ? formatFacultyName(rawFacultyName) : null;
+                    const staffUrl = convertFacultyNameToUrl(rawFacultyName);
                     const tooltipText = `${tooltipSlot}${displayTitle ? ` • ${displayTitle}` : ''}${facultyName ? ` • Faculty: ${facultyName}` : ''}${displayRoom ? ` • ${displayRoom}` : ''}`;
 
                     return (
@@ -686,7 +693,11 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                       const cleanSlotText = rawSlotText.split('/')[0].trim().toUpperCase();
 
                       const actualCourseData: Record<string, any> = courseData || {};
-                      const mappedCourse = actualCourseData[cleanSlotText] || actualCourseData[cleanTitle.toUpperCase()] || null;
+                      const slotTokens = String(rawSlotText).split(/[/+\s,]+/).map((t: string) => t.trim().toUpperCase()).filter(Boolean);
+                      const mappedCourse = slotTokens.map((tk: string) => actualCourseData[tk]).find(Boolean)
+                          || (slot.courseCode ? actualCourseData[String(slot.courseCode).toUpperCase()] : null)
+                          || actualCourseData[cleanTitle.toUpperCase()]
+                          || null;
 
                       const hasExplicitClass = slot.hasClass === true;
                       const hasRoom = Boolean(slot.classroom && slot.classroom.trim() !== '' && slot.classroom !== 'TBA');
@@ -708,7 +719,10 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                       } else if (isActiveClass) {
                           if (mappedCourse) {
                               displayTitle = mappedCourse['Course Title'] || mappedCourse.title || displayTitle;
-                              displayRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom || displayRoom;
+                              const mappedRoom = mappedCourse['Room No.'] || mappedCourse.classroom || mappedCourse.classRoom;
+                              if (!displayRoom || displayRoom === 'TBA / Online' || displayRoom.trim() === '') {
+                                  displayRoom = mappedRoom || displayRoom;
+                              }
                           }
                           if (!displayRoom || displayRoom.trim() === '' || displayRoom.toLowerCase() === 'to be alloted' || displayRoom.toLowerCase() === 'tba' || displayRoom.toLowerCase() === 'null') {
                               displayRoom = 'TBA / Online';
@@ -753,8 +767,9 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                           );
                       }
 
-                      const mobileFacultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
-                      const mobileStaffUrl = convertFacultyNameToUrl(mobileFacultyName);
+                      const rawMobileFacultyName = mappedCourse ? (mappedCourse['Faculty Name'] || mappedCourse.facultyName || mappedCourse.faculty) : null;
+                      const mobileFacultyName = rawMobileFacultyName ? formatFacultyName(rawMobileFacultyName) : null;
+                      const mobileStaffUrl = convertFacultyNameToUrl(rawMobileFacultyName);
 
                       return (
                           <div 
@@ -800,13 +815,13 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                                          onClick={(e) => e.stopPropagation()}
                                      >
                                          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                         <span className="truncate max-w-[130px]">{mobileFacultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                         <span className="truncate max-w-[130px]">{mobileFacultyName}</span>
                                          <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                      </a>
                                  ) : mobileFacultyName ? (
                                      <span className="text-xs text-gray-400 flex items-center gap-1 ml-auto">
                                          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                                         <span className="truncate max-w-[130px]">{mobileFacultyName.replace(/\s*\(\d+\).*$/, '')}</span>
+                                         <span className="truncate max-w-[130px]">{mobileFacultyName}</span>
                                      </span>
                                  ) : null}
                              </div>
