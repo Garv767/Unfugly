@@ -173,12 +173,14 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                       ].map(g => {
                                          const internalObtained = components.length > 0
                                             ? components.reduce((sum: number, c: any) => sum + (parseFloat(c.obtained ?? c.obtainedMarks ?? c.ObtainedMarks) || 0), 0)
-                                            : 0;
+                                            : totalObtainedMarks;
+                                         const endSemMax = isFiftyFifty ? 100 : 75;
                                          const extNeededWeight = Math.max(0, g.min - internalObtained);
-                                         const extNeeded75 = extNeededWeight > externalWeight ? '—' : Math.ceil((extNeededWeight * 75) / externalWeight);
-                                         const impossible = extNeeded75 === '—' || (typeof extNeeded75 === 'number' && extNeeded75 > 75);
-                                         const rowColor = impossible ? '#E57373' : (extNeeded75 > 70 ? '#FBC02D' : '#81C784');
-                                         const displayNeeded = impossible ? <X size={14} className="inline-block" /> : `${extNeeded75}/75`;
+                                         const extNeeded = extNeededWeight > externalWeight ? '—' : Math.ceil((extNeededWeight * endSemMax) / externalWeight);
+                                         const impossible = extNeeded === '—' || (typeof extNeeded === 'number' && extNeeded > endSemMax);
+                                         const warnThreshold = isFiftyFifty ? 90 : 70;
+                                         const rowColor = impossible ? '#E57373' : (typeof extNeeded === 'number' && extNeeded > warnThreshold ? '#FBC02D' : '#81C784');
+                                         const displayNeeded = impossible ? <X size={14} className="inline-block" /> : `${extNeeded}/${endSemMax}`;
                                          return (
                                             <tr key={g.grade} className="border-b border-[#2a2a2a]">
                                                <td className="py-[3px] px-[6px] font-bold text-white">{g.grade}</td>

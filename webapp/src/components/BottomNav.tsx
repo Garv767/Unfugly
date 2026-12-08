@@ -92,6 +92,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
      (isDedicatedPage ? null : activeNavTab));
 
   const handleClick = (tab: typeof tabs[0]) => {
+    setIsMenuOpen(false);
     if (tab.route) {
       router.push(tab.route);
     } else {
@@ -102,12 +103,14 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
         onTabChange(tab.id);
       } else if (pathname !== '/dashboard') {
         router.push(`/dashboard?tab=${tab.id}`);
+      } else {
+        window.history.replaceState(null, '', `/dashboard?tab=${tab.id}`);
       }
     }
   };
 
   return (
-    <nav className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[95%] max-w-sm z-40">
+    <nav className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[95%] max-w-sm z-[60]">
       <div className="flex items-center justify-between bg-[#1c1c1e]/80 backdrop-blur-xl rounded-full border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.6)] pl-2 pr-0 py-0 h-14">
         {tabs.map((tab) => {
           const Icon = tab.icon;

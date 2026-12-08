@@ -31,25 +31,35 @@ function getISTString() {
 export default function Dashboard() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('Timetable');
+  const isTabInitialized = useRef(false);
 
   useEffect(() => {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
-      if (tab) {
-          setActiveTab(tab);
-      } else {
-          const saved = localStorage.getItem('dashboardActiveTab') || localStorage.getItem('dashboard_active_tab');
-          if (saved) setActiveTab(saved);
-      }
+      const initialTab = tab || localStorage.getItem('dashboardActiveTab') || localStorage.getItem('dashboard_active_tab') || 'Timetable';
+      isTabInitialized.current = true;
+      setActiveTab(initialTab);
+      localStorage.setItem('dashboardActiveTab', initialTab);
+      window.dispatchEvent(new CustomEvent('unfuglyActiveTab', { detail: initialTab }));
 
       const handleTabEvent = (e: any) => {
           if (e.detail) setActiveTab(e.detail);
       };
+      const handlePopState = () => {
+          const p = new URLSearchParams(window.location.search);
+          const t = p.get('tab');
+          if (t) setActiveTab(t);
+      };
       window.addEventListener('unfuglyTabChange', handleTabEvent);
-      return () => window.removeEventListener('unfuglyTabChange', handleTabEvent);
+      window.addEventListener('popstate', handlePopState);
+      return () => {
+          window.removeEventListener('unfuglyTabChange', handleTabEvent);
+          window.removeEventListener('popstate', handlePopState);
+      };
   }, []);
 
   useEffect(() => {
+      if (!isTabInitialized.current) return;
       localStorage.setItem('dashboardActiveTab', activeTab);
       window.dispatchEvent(new CustomEvent('unfuglyActiveTab', { detail: activeTab }));
   }, [activeTab]);
