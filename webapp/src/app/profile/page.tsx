@@ -6,6 +6,7 @@ import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut, ShieldChe
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
+import { getCachedUserEntry, notifyProfileUpdated } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -31,17 +32,11 @@ export default function ProfilePage() {
 
   useEffect(() => {
     // 1. Instant load from localStorage
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-    const cachedNetId = netIdKey ? netIdKey.replace('unfuglyData_', '') : '';
-    if (netIdKey) {
-      const cachedStr = localStorage.getItem(netIdKey);
-      if (cachedStr) {
-        try {
-          const parsed = JSON.parse(cachedStr);
-          if (parsed?.profileData) setProfileData(parsed.profileData);
-          setNetId(parsed?.netId || cachedNetId);
-        } catch (e) {}
-      }
+    const entry = getCachedUserEntry();
+    const cachedNetId = entry?.netId || '';
+    if (entry) {
+      if (entry.data?.profileData) setProfileData(entry.data.profileData);
+      setNetId(entry.netId);
     }
 
     const cachedAuthStr = localStorage.getItem('unfugly_auth_profile');
@@ -49,7 +44,7 @@ export default function ProfilePage() {
       try {
         const parsedAuth = JSON.parse(cachedAuthStr);
         setAuthProfile(parsedAuth);
-        if (!netIdKey && parsedAuth?.userNetId) setNetId(parsedAuth.userNetId);
+        if (!entry && parsedAuth?.userNetId) setNetId(parsedAuth.userNetId);
       } catch (e) {}
     }
 
@@ -76,6 +71,7 @@ export default function ProfilePage() {
               const updated = { ...existing, ...d };
               delete updated.timetableHTML;
               localStorage.setItem(targetKey, JSON.stringify(updated));
+              notifyProfileUpdated();
             } catch (e) {}
           }
         }
@@ -256,7 +252,7 @@ export default function ProfilePage() {
             <div>
               <div className="text-xs text-gray-400 font-medium uppercase tracking-wider">Semester</div>
               <div className="text-lg font-bold text-white mt-0.5">
-                {profileData?.semester ? `Semester ${profileData.semester}` : 'Semester 5'}
+                {profileData?.semester ? `Semester ${profileData.semester}` : '—'}
               </div>
             </div>
           </div>
@@ -268,7 +264,7 @@ export default function ProfilePage() {
             <div>
               <div className="text-xs text-gray-400 font-medium uppercase tracking-wider">Section</div>
               <div className="text-lg font-bold text-white mt-0.5">
-                {profileData?.section || 'L1'}
+                {profileData?.section || '—'}
               </div>
             </div>
           </div>

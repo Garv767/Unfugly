@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays } from 'lucide-react';
+import { getCachedUserEntry, getCachedAuthProfile } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -33,19 +34,19 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
     setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
 
     const loadLocalProfile = () => {
-      const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-      if (netIdKey) {
-        const cleanNetId = netIdKey.replace('unfuglyData_', '');
-        setNetId(cleanNetId);
-        const cachedStr = localStorage.getItem(netIdKey);
-        if (cachedStr) {
-          try {
-            const parsed = JSON.parse(cachedStr);
-            if (parsed?.profileData) {
-              setProfileData(parsed.profileData);
-            }
-          } catch {}
+      const entry = getCachedUserEntry();
+      if (entry) {
+        setNetId(entry.netId);
+        if (entry.data?.profileData) {
+          setProfileData(entry.data.profileData);
+          return;
         }
+      }
+
+      const authProfile = getCachedAuthProfile();
+      if (authProfile) {
+        if (authProfile.userNetId) setNetId(authProfile.userNetId);
+        setProfileData(authProfile);
       }
     };
 
@@ -101,7 +102,7 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
   const program = profileData?.programmeBranch || profileData?.programme_branch;
   const section = profileData?.section;
   const semester = profileData?.semester;
-  const cleanSemester = semester ? String(semester).replace(/semester/i, '').trim() : '5';
+  const cleanSemester = semester ? String(semester).replace(/semester/i, '').trim() : '—';
 
   return (
     <aside className="hidden lg:flex w-[260px] xl:w-[280px] bg-[#2a2a2a] m-4 mr-2 rounded-2xl p-6 flex-col flex-shrink-0 h-[calc(100vh-32px)] lg:sticky lg:top-4 overflow-y-auto custom-scrollbar select-none z-30">
@@ -123,7 +124,7 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
             <div><span className="font-bold text-white">Name:</span> {profileData.name}</div>
             {regNo && <div><span className="font-bold text-white">Reg No:</span> {regNo}</div>}
             {program && <div><span className="font-bold text-white">Program:</span> {program}</div>}
-            <div><span className="font-bold text-white">Section:</span> {section || 'L1'}</div>
+            <div><span className="font-bold text-white">Section:</span> {section || '—'}</div>
             <div><span className="font-bold text-white">Semester:</span> {cleanSemester}</div>
             <div>
               <span className="font-bold text-white">Day Order:</span>{' '}

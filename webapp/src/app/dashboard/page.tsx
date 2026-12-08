@@ -11,6 +11,7 @@ import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { CalendarRange, LogOut, Rocket, ShieldCheck, RefreshCw, X, Eye, EyeOff, KeyRound, User, Award, BookOpen } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
+import { getCachedUserEntry, notifyProfileUpdated } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -86,16 +87,13 @@ export default function Dashboard() {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
+    sessionStorage.setItem('pwa_start_redirected', '1');
+
     // 1. Instantly load from localStorage for UI caching using the self-cleaning key strategy
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-    if (netIdKey) {
-      const cachedStr = localStorage.getItem(netIdKey);
-      if (cachedStr) {
-        try {
-          setData(JSON.parse(cachedStr));
-          setLoading(false);
-        } catch(e) {}
-      }
+    const entry = getCachedUserEntry();
+    if (entry) {
+      setData(entry.data);
+      setLoading(false);
     }
 
     // 2. Auth check via cookie — verify and fetch fresh DB cache data
@@ -133,6 +131,7 @@ export default function Dashboard() {
         const dataToSave = { ...cachedData };
         delete dataToSave.timetableHTML;
         localStorage.setItem(targetKey, JSON.stringify(dataToSave));
+        notifyProfileUpdated();
       }
       
       // Always background-scrape for fresh data regardless of cached data state
@@ -329,6 +328,7 @@ export default function Dashboard() {
               const cacheCopy = { ...mergedData, netId: saveNetId };
               delete cacheCopy.timetableHTML;
               localStorage.setItem(`unfuglyData_${saveNetId}`, JSON.stringify(cacheCopy));
+              notifyProfileUpdated();
             } catch (e) {}
           }
 

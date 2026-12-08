@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { Zap, BarChart3, Rocket } from 'lucide-react';
+import PwaStartRedirect from '@/components/PwaStartRedirect';
 
 export default function Home() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden bg-[#0a0a0a] text-white selection:bg-[#1E88E5]/30">
+      <PwaStartRedirect />
       
       {/* Dynamic Background Elements */}
       <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] bg-[#1E88E5]/20 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '8s' }}></div>

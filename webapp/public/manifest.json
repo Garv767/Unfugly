@@ -13,7 +13,7 @@
       "sizes": "128x128"
     }
   ],
-  "start_url": "/",
+  "start_url": "/dashboard?tab=Timetable",
   "background_color": "#121212",
   "theme_color": "#121212",
   "display": "standalone",

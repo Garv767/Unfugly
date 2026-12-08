@@ -6,6 +6,7 @@ import { ChevronLeft, BookOpen, Calendar, Clock, MapPin, Hash, Sparkles, Refresh
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
+import { getCachedUserEntry } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -172,22 +173,17 @@ export default function ExamsPage() {
   };
 
   const loadExamsFromCache = () => {
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-    if (netIdKey) {
-      const cachedStr = localStorage.getItem(netIdKey);
-      if (cachedStr) {
-        try {
-          const parsed = JSON.parse(cachedStr);
-          const list = parsed?.examTimetable || parsed?.exam_timetable || [];
-          if (Array.isArray(list) && list.length > 0) {
-            setExams(mergeExamsWithSavedSeats(list));
-            setLoading(false);
-          }
-          if (parsed?.profileData) setProfileData(parsed.profileData);
-          if (parsed?.hallTicket || parsed?.hall_ticket) setHallTicket(parsed.hallTicket || parsed.hall_ticket);
-          if (parsed?.netId) setNetId(parsed.netId);
-        } catch (e) {}
+    const entry = getCachedUserEntry();
+    if (entry?.data) {
+      const parsed = entry.data;
+      const list = parsed?.examTimetable || parsed?.exam_timetable || [];
+      if (Array.isArray(list) && list.length > 0) {
+        setExams(mergeExamsWithSavedSeats(list));
+        setLoading(false);
       }
+      if (parsed?.profileData) setProfileData(parsed.profileData);
+      if (parsed?.hallTicket || parsed?.hall_ticket) setHallTicket(parsed.hallTicket || parsed.hall_ticket);
+      if (parsed?.netId || entry.netId) setNetId(parsed?.netId || entry.netId);
     }
 
     const cachedCal = localStorage.getItem('unfuglyData_calendar');
@@ -226,16 +222,11 @@ export default function ExamsPage() {
         if (data.netId) setNetId(data.netId);
 
         // Update local student cache with merged exams
-        const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-        if (netIdKey) {
+        const entry = getCachedUserEntry();
+        if (entry?.key && entry?.data) {
           try {
-            const cachedStr = localStorage.getItem(netIdKey);
-            if (cachedStr) {
-              const parsed = JSON.parse(cachedStr);
-              parsed.examTimetable = merged;
-              parsed.exam_timetable = merged;
-              localStorage.setItem(netIdKey, JSON.stringify(parsed));
-            }
+            const parsed = { ...entry.data, examTimetable: merged, exam_timetable: merged };
+            localStorage.setItem(entry.key, JSON.stringify(parsed));
           } catch (_) {}
         }
       }

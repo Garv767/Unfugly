@@ -6,6 +6,7 @@ import html2canvas from 'html2canvas';
 import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
 import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
+import { getCachedUserEntry } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -248,15 +249,11 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
   };
 
   const updateCache = (newEdits: any) => {
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-    if (netIdKey) {
+    const entry = getCachedUserEntry();
+    if (entry?.key && entry?.data) {
         try {
-            const cacheStr = localStorage.getItem(netIdKey);
-            if (cacheStr) {
-                const cache = JSON.parse(cacheStr);
-                cache.editedSlots = newEdits;
-                localStorage.setItem(netIdKey, JSON.stringify(cache));
-            }
+            const cache = { ...entry.data, editedSlots: newEdits };
+            localStorage.setItem(entry.key, JSON.stringify(cache));
         } catch(e) {}
     }
   };

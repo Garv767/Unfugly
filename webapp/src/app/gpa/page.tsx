@@ -6,6 +6,7 @@ import { ChevronLeft, Award, TrendingUp, Calculator, Plus, Trash2, RotateCcw, Re
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
+import { getCachedUserEntry } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -216,26 +217,21 @@ export default function GpaPage() {
 
   useEffect(() => {
     // 1. Load user data from localStorage
-    const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+    const entry = getCachedUserEntry();
     let loadedCourses: CourseItem[] = [];
     let currentNetId = '';
 
-    if (netIdKey) {
-      const cachedStr = localStorage.getItem(netIdKey);
-      if (cachedStr) {
-        try {
-          const parsed = JSON.parse(cachedStr);
-          currentNetId = parsed?.netId || '';
-          setNetId(currentNetId);
-          if (parsed?.profileData) setProfileData(parsed.profileData);
+    if (entry?.data) {
+      const parsed = entry.data;
+      currentNetId = parsed?.netId || entry.netId || '';
+      setNetId(currentNetId);
+      if (parsed?.profileData) setProfileData(parsed.profileData);
 
-          if (parsed?.gpaRecord || parsed?.gpa_record) {
-            applyGpaRecord(parsed.gpaRecord || parsed.gpa_record, parsed?.userOverrides?.cgpa);
-          }
-
-          loadedCourses = buildCourseItems(parsed?.attendanceData || [], parsed?.marksData || []);
-        } catch (e) {}
+      if (parsed?.gpaRecord || parsed?.gpa_record) {
+        applyGpaRecord(parsed.gpaRecord || parsed.gpa_record, parsed?.userOverrides?.cgpa);
       }
+
+      loadedCourses = buildCourseItems(parsed?.attendanceData || [], parsed?.marksData || []);
     }
 
     const cachedCal = localStorage.getItem('unfuglyData_calendar');

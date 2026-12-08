@@ -4,6 +4,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { CalendarDays, CheckSquare, BarChart2, CalendarRange, Rocket, User, Award, BookOpen, LogOut, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { UnfuglyLog } from '../utils/logger';
+import { getCachedUserEntry, getCachedAuthProfile } from '../utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -32,15 +33,14 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
     setPhotoUrl(`${API_URL}/api/v2/user/photo?token=${t}`);
 
     const loadProfile = () => {
-      const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
-      if (netIdKey) {
-        const cachedStr = localStorage.getItem(netIdKey);
-        if (cachedStr) {
-          try {
-            const parsed = JSON.parse(cachedStr);
-            setProfileData(parsed?.profileData || null);
-          } catch(e) {}
-        }
+      const entry = getCachedUserEntry();
+      if (entry?.data?.profileData) {
+        setProfileData(entry.data.profileData);
+        return;
+      }
+      const authProfile = getCachedAuthProfile();
+      if (authProfile) {
+        setProfileData(authProfile);
       }
     };
 
@@ -138,7 +138,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
         <div className="relative h-full">
           <button 
             onClick={() => setIsMenuOpen(!isMenuOpen)} 
-            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-[#1E88E5] rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-[#1E88E5]"
+            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-transparent rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-transparent"
           >
             {photoUrl ? (
               <img 

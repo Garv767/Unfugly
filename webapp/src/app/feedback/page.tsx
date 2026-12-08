@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, Rocket, CheckCircle2, XCircle, AlertTriangle, ShieldCheck, Sparkles, RefreshCw } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
+import { getCachedUserEntry } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 const RATINGS = ['Excellent', 'Very Good', 'Good', 'Average', 'Poor'];
@@ -38,17 +39,15 @@ export default function FeedbackPage() {
     setError('');
     try {
       // 1. Fetch enrolled registered courses from cache or API
-      const netIdKey = Object.keys(localStorage).find(key => key.startsWith('unfuglyData_') && key !== 'unfuglyData_calendar');
+      const entry = getCachedUserEntry();
       let registeredList: any[] = [];
-      if (netIdKey) {
-        try {
-          const cached = JSON.parse(localStorage.getItem(netIdKey) || '{}');
-          if (cached?.courseData) {
-            registeredList = Object.values(cached.courseData);
-          } else if (cached?.attendanceData) {
-            registeredList = cached.attendanceData;
-          }
-        } catch {}
+      if (entry?.data) {
+        const cached = entry.data;
+        if (cached?.courseData) {
+          registeredList = Object.values(cached.courseData);
+        } else if (cached?.attendanceData) {
+          registeredList = cached.attendanceData;
+        }
       }
 
       if (registeredList.length === 0) {
