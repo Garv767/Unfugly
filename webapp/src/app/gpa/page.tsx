@@ -7,6 +7,7 @@ import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry } from '@/utils/profileStorage';
+import { evaluateBodmasExpression } from '@/utils/bodmas';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -30,20 +31,57 @@ interface CourseItem {
   obtainedMarks?: number;
   maxMarks?: number;
   isFullyInternal?: boolean;
+  is26Reg?: boolean;
+  expectedInternalInput?: string;
+  expectedInternalError?: string | null;
+  expectedInternalValue?: number | null;
+  expectedEndSemInput?: string;
+  expectedEndSemError?: string | null;
+  expectedEndSemValue?: number | null;
 }
 
-function getHighestPossibleGrade(obtained: number, maxUploaded: number): string {
-  if (maxUploaded <= 0) return 'O';
-  const marksLost = Math.max(0, maxUploaded - obtained);
-  const maxPossible = 100 - marksLost;
-
-  if (maxPossible >= 91) return 'O';
-  if (maxPossible >= 81) return 'A+';
-  if (maxPossible >= 71) return 'A';
-  if (maxPossible >= 61) return 'B+';
-  if (maxPossible >= 56) return 'B';
-  if (maxPossible >= 50) return 'C';
+function getGradeFromTotal(totalOutOf100: number): string {
+  if (totalOutOf100 >= 91) return 'O';
+  if (totalOutOf100 >= 81) return 'A+';
+  if (totalOutOf100 >= 71) return 'A';
+  if (totalOutOf100 >= 61) return 'B+';
+  if (totalOutOf100 >= 56) return 'B';
+  if (totalOutOf100 >= 50) return 'C';
   return 'F';
+}
+
+function getInternalMaxMarks(isFullyInternal?: boolean, is26Reg?: boolean): number {
+  if (isFullyInternal) return 100;
+  return is26Reg ? 50 : 60;
+}
+
+function getRemainingInternalMax(course: Pick<CourseItem, 'maxMarks' | 'isFullyInternal' | 'is26Reg'>): number {
+  const internalMax = getInternalMaxMarks(course.isFullyInternal, course.is26Reg);
+  const uploadedMax = course.maxMarks ?? 0;
+  return Math.max(0, Math.round((internalMax - uploadedMax) * 100) / 100);
+}
+
+function predictCourseGrade(course: Pick<CourseItem, 'obtainedMarks' | 'maxMarks' | 'isFullyInternal' | 'is26Reg' | 'expectedInternalValue' | 'expectedEndSemValue'>): string {
+  const obtained = course.obtainedMarks ?? 0;
+  const remainingMax = getRemainingInternalMax(course);
+  const addedInternal = course.expectedInternalValue !== null && course.expectedInternalValue !== undefined
+    ? course.expectedInternalValue
+    : remainingMax;
+
+  if (course.isFullyInternal) {
+    return getGradeFromTotal(obtained + addedInternal);
+  }
+
+  if (course.is26Reg) {
+    // 26 regulation: internal is out of 50; end-sem is out of 100 converted to 50
+    const endSemConverted = course.expectedEndSemValue !== null && course.expectedEndSemValue !== undefined
+      ? course.expectedEndSemValue / 2
+      : 50;
+    return getGradeFromTotal(obtained + addedInternal + endSemConverted);
+  }
+
+  // Non-26 regulation: internal is out of 60; end-sem is out of 40
+  return getGradeFromTotal(obtained + addedInternal + 40);
 }
 
 function inferCourseCredit(courseCode: string, explicitCredit?: number | string | null): number {
@@ -59,7 +97,7 @@ function inferCourseCredit(courseCode: string, explicitCredit?: number | string 
     return 0;
   }
   if (code.endsWith('J')) return 4;
-  if (code.startsWith('21MAB') || code.startsWith('18MAB')) return 4;
+  if (code.startsWith('26MAB') || code.startsWith('21MAB') || code.startsWith('18MAB')) return 4;
   if (code.endsWith('T') || code.endsWith('P')) return 3;
   if (code.endsWith('L')) return 1;
   return 3;
@@ -94,7 +132,9 @@ function buildCourseItems(rawAttendance: any[], rawMarks: any[]): CourseItem[] {
       const upperTitle = courseTitle.toUpperCase();
       const creditRaw = inferCourseCredit(upperCode, c.credit);
 
+      const is26Reg = upperCode.startsWith('26');
       const isFullyInternal = creditRaw === 0 || 
+                              upperCode.startsWith('26LEM') ||
                               upperCode.startsWith('21LEM') || 
                               upperCode.includes('LEM') || 
                               upperCode.includes('GNP') ||
@@ -103,9 +143,16 @@ function buildCourseItems(rawAttendance: any[], rawMarks: any[]): CourseItem[] {
                               upperTitle.includes('ART') || 
                               upperTitle.includes('COMMUNITY') || 
                               upperTitle.includes('YOGA') ||
-                              totalMaxMarks > 60;
+                              totalMaxMarks > (is26Reg ? 50 : 60);
 
-      const initialGrade = totalMaxMarks > 0 ? getHighestPossibleGrade(totalObtainedMarks, totalMaxMarks) : 'O';
+      const initialGrade = totalMaxMarks > 0
+        ? predictCourseGrade({
+            obtainedMarks: totalObtainedMarks,
+            maxMarks: totalMaxMarks,
+            isFullyInternal,
+            is26Reg,
+          })
+        : 'O';
 
       items.push({
         id: `course-${idx}`,
@@ -115,7 +162,14 @@ function buildCourseItems(rawAttendance: any[], rawMarks: any[]): CourseItem[] {
         grade: initialGrade,
         obtainedMarks: totalMaxMarks > 0 ? totalObtainedMarks : undefined,
         maxMarks: totalMaxMarks > 0 ? totalMaxMarks : undefined,
-        isFullyInternal
+        isFullyInternal,
+        is26Reg,
+        expectedInternalInput: '',
+        expectedInternalError: null,
+        expectedInternalValue: null,
+        expectedEndSemInput: '',
+        expectedEndSemError: null,
+        expectedEndSemValue: null,
       });
     });
   }
@@ -153,13 +207,24 @@ export default function GpaPage() {
     { semester: 4, sgpa: '', credits: '', officialCredits: '' },
   ]);
 
+  const resolveCgpaOverrides = (overrides: any): Record<string, number> => {
+    if (!overrides) return {};
+    if (overrides.cgpa && Object.keys(overrides.cgpa).length > 0) {
+      return overrides.cgpa;
+    }
+    if (overrides.expectedMarks && Object.keys(overrides.expectedMarks).length > 0) {
+      return overrides.expectedMarks;
+    }
+    return {};
+  };
+
   const applyGpaRecord = (gpaRecord: any, cgpaOverrides: Record<string, number> = {}) => {
     if (!gpaRecord) return;
     if (Array.isArray(gpaRecord.semesters) && gpaRecord.semesters.length > 0) {
       const semList: PastSemester[] = gpaRecord.semesters.map((m: any) => {
         const semNum = Number(m.semester);
         const officialCr = String(m.credits ?? m.totalCredits ?? '');
-        const delta = cgpaOverrides[String(semNum)] ?? 0;
+        const delta = Number(cgpaOverrides[String(semNum)] ?? 0);
         const baseNum = Number(officialCr) || 0;
         const effectiveCr = String(Math.max(0, baseNum + delta));
         return {
@@ -175,6 +240,12 @@ export default function GpaPage() {
 
   const handleSemesterCreditChange = async (semNum: number, newCreditsStr: string) => {
     const newCredNum = parseFloat(newCreditsStr) || 0;
+    const targetSem = pastSemesters.find(s => s.semester === semNum);
+    const baseCredits = (targetSem?.officialCredits !== undefined && targetSem?.officialCredits !== '')
+      ? parseFloat(targetSem.officialCredits)
+      : parseFloat(targetSem?.credits || '0');
+    const delta = newCredNum - baseCredits;
+
     setPastSemesters(prev => prev.map(s => {
       if (s.semester === semNum) {
         return { ...s, credits: newCreditsStr };
@@ -182,9 +253,22 @@ export default function GpaPage() {
       return s;
     }));
 
-    const targetSem = pastSemesters.find(s => s.semester === semNum);
-    const baseCredits = parseFloat(targetSem?.officialCredits || targetSem?.credits || '0');
-    const delta = newCredNum - baseCredits;
+    const entry = getCachedUserEntry();
+    if (entry?.key && entry?.data) {
+      try {
+        const updatedCache = {
+          ...entry.data,
+          userOverrides: {
+            ...(entry.data.userOverrides || {}),
+            cgpa: {
+              ...(entry.data.userOverrides?.cgpa || {}),
+              [String(semNum)]: delta
+            }
+          }
+        };
+        localStorage.setItem(entry.key, JSON.stringify(updatedCache));
+      } catch (_) {}
+    }
 
     try {
       await authFetch(`${API_URL}/api/v2/sync/user-overrides`, {
@@ -204,7 +288,7 @@ export default function GpaPage() {
       if (res.ok) {
         const d = await res.json();
         if (d.gpaRecord || d.gpa_record) {
-          applyGpaRecord(d.gpaRecord || d.gpa_record, d.userOverrides?.cgpa);
+          applyGpaRecord(d.gpaRecord || d.gpa_record, resolveCgpaOverrides(d.userOverrides));
         }
         const freshList = buildCourseItems(d.attendanceData || [], d.marksData || []);
         if (freshList.length > 0) setCourses(freshList);
@@ -228,7 +312,7 @@ export default function GpaPage() {
       if (parsed?.profileData) setProfileData(parsed.profileData);
 
       if (parsed?.gpaRecord || parsed?.gpa_record) {
-        applyGpaRecord(parsed.gpaRecord || parsed.gpa_record, parsed?.userOverrides?.cgpa);
+        applyGpaRecord(parsed.gpaRecord || parsed.gpa_record, resolveCgpaOverrides(parsed?.userOverrides));
       }
 
       loadedCourses = buildCourseItems(parsed?.attendanceData || [], parsed?.marksData || []);
@@ -253,7 +337,7 @@ export default function GpaPage() {
           if (d.profileData) setProfileData(d.profileData);
           if (d.netId) setNetId(d.netId);
           if (d.gpaRecord || d.gpa_record) {
-            applyGpaRecord(d.gpaRecord || d.gpa_record, d.userOverrides?.cgpa);
+            applyGpaRecord(d.gpaRecord || d.gpa_record, resolveCgpaOverrides(d.userOverrides));
           }
 
           const freshList = buildCourseItems(d.attendanceData || [], d.marksData || []);
@@ -340,6 +424,43 @@ export default function GpaPage() {
   // Handle credit change
   const handleCreditChange = (id: string, newCredit: number) => {
     setCourses(prev => prev.map(c => c.id === id ? { ...c, credit: newCredit } : c));
+  };
+
+  // Handle expected remaining internal marks input (BODMAS calculator)
+  const handleExpectedInternalChange = (id: string, rawInput: string) => {
+    setCourses(prev => prev.map(c => {
+      if (c.id !== id) return c;
+      const remainingMax = getRemainingInternalMax(c);
+      const { value, error } = evaluateBodmasExpression(rawInput, remainingMax);
+      const nextCourse: CourseItem = {
+        ...c,
+        expectedInternalInput: rawInput,
+        expectedInternalError: error,
+        expectedInternalValue: error ? c.expectedInternalValue : value,
+      };
+      if (!error) {
+        nextCourse.grade = predictCourseGrade(nextCourse);
+      }
+      return nextCourse;
+    }));
+  };
+
+  // Handle expected end-sem marks input for 26 regulation (out of 100, converted to 50)
+  const handleExpectedEndSemChange = (id: string, rawInput: string) => {
+    setCourses(prev => prev.map(c => {
+      if (c.id !== id) return c;
+      const { value, error } = evaluateBodmasExpression(rawInput, 100);
+      const nextCourse: CourseItem = {
+        ...c,
+        expectedEndSemInput: rawInput,
+        expectedEndSemError: error,
+        expectedEndSemValue: error ? c.expectedEndSemValue : value,
+      };
+      if (!error) {
+        nextCourse.grade = predictCourseGrade(nextCourse);
+      }
+      return nextCourse;
+    }));
   };
 
   // Add course
@@ -519,17 +640,28 @@ export default function GpaPage() {
           </div>
 
           <div className="space-y-2.5">
-            {courses.map((c) => (
+            {courses.map((c) => {
+              const remainingInternalMax = getRemainingInternalMax(c);
+              const internalMax = getInternalMaxMarks(c.isFullyInternal, c.is26Reg);
+              const canAddExpectedInternal = remainingInternalMax > 0;
+              const show26RegEndSem = Boolean(c.is26Reg && !c.isFullyInternal);
+
+              return (
               <div
                 key={c.id}
                 className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3.5 rounded-xl bg-[#252525] border border-[#3a3a3a] gap-3"
               >
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 w-full">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-[#64B5F6]">{c.code}</span>
                     <span className="text-[11px] text-gray-400 px-2 py-0.5 rounded bg-[#1e1e1e] border border-[#444]">
                       {c.credit} {c.credit === 1 ? 'Credit' : 'Credits'}
                     </span>
+                    {c.is26Reg && (
+                      <span className="text-[10px] font-bold text-[#64B5F6] px-2 py-0.5 rounded bg-[#1E88E5]/10 border border-[#1E88E5]/30">
+                        26 Reg
+                      </span>
+                    )}
                     {c.isFullyInternal && (
                       <span className="text-[10px] font-bold text-amber-400 px-2 py-0.5 rounded bg-amber-400/10 border border-amber-400/30">
                         Fully Internal
@@ -537,16 +669,96 @@ export default function GpaPage() {
                     )}
                   </div>
                   <div className="text-sm font-semibold text-white truncate mt-0.5">{c.title}</div>
-                  <div className="text-xs text-gray-400 mt-1 flex items-center gap-2">
+                  <div className="text-xs text-gray-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {c.maxMarks !== undefined && c.maxMarks > 0 ? (
                       <span>Marks Uploaded: <b className="text-emerald-400 font-medium">{c.obtainedMarks}</b> / {c.maxMarks}</span>
                     ) : (
-                      <span className="text-gray-500">Marks Uploaded: <span className="italic">Not yet uploaded</span></span>
+                      <span className="text-gray-500">Marks Uploaded: <span className="italic">Not yet uploaded (0 / {internalMax})</span></span>
+                    )}
+                  </div>
+
+                  {/* Expected Remaining Internals (BODMAS Calculator) + 26 Reg End-Sem */}
+                  <div className="mt-2.5 flex flex-wrap items-end gap-3">
+                    <div className="flex flex-col">
+                      {c.expectedInternalError && (
+                        <span className="text-[11px] text-red-400 font-medium mb-1">
+                          {c.expectedInternalError}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-gray-400 font-medium">Exp. Internal:</span>
+                        {canAddExpectedInternal ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              inputMode="text"
+                              value={c.expectedInternalInput ?? ''}
+                              onChange={(e) => handleExpectedInternalChange(c.id, e.target.value)}
+                              placeholder="e.g. 12+8*0.5"
+                              title="Enter marks or a BODMAS expression like (10+15)/2"
+                              className={`w-28 bg-[#121212] border rounded-lg px-2 py-1 text-xs text-white font-mono focus:outline-none ${
+                                c.expectedInternalError
+                                  ? 'border-red-500 focus:border-red-400'
+                                  : 'border-[#444] focus:border-[#1E88E5]'
+                              }`}
+                            />
+                            <span className="text-xs text-gray-400 font-mono">/ {remainingInternalMax}</span>
+                            {!c.expectedInternalError &&
+                              c.expectedInternalValue !== null &&
+                              c.expectedInternalValue !== undefined &&
+                              /[+\-*/()]/.test(c.expectedInternalInput || '') && (
+                                <span className="text-[11px] text-emerald-400 font-mono font-semibold">
+                                  = {c.expectedInternalValue}
+                                </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-gray-500 font-mono px-2 py-0.5 rounded bg-[#1a1a1a] border border-[#333]">
+                            0 / 0 (All {internalMax} uploaded)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {show26RegEndSem && (
+                      <div className="flex flex-col">
+                        {c.expectedEndSemError && (
+                          <span className="text-[11px] text-red-400 font-medium mb-1">
+                            {c.expectedEndSemError}
+                          </span>
+                        )}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-gray-400 font-medium">Exp. End Sem:</span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              inputMode="text"
+                              value={c.expectedEndSemInput ?? ''}
+                              onChange={(e) => handleExpectedEndSemChange(c.id, e.target.value)}
+                              placeholder="100"
+                              title="End sem marks out of 100 (converted to 50 for 26 regulation)"
+                              className={`w-20 bg-[#121212] border rounded-lg px-2 py-1 text-xs text-white font-mono focus:outline-none ${
+                                c.expectedEndSemError
+                                  ? 'border-red-500 focus:border-red-400'
+                                  : 'border-[#444] focus:border-[#1E88E5]'
+                              }`}
+                            />
+                            <span className="text-xs text-gray-400 font-mono">/ 100</span>
+                            {!c.expectedEndSemError &&
+                              c.expectedEndSemValue !== null &&
+                              c.expectedEndSemValue !== undefined && (
+                                <span className="text-[11px] text-[#64B5F6] font-mono font-semibold">
+                                  ({Math.round((c.expectedEndSemValue / 2) * 100) / 100}/50)
+                                </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
                   {/* Credit Selector */}
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-gray-400 hidden sm:inline">Cr:</span>
@@ -583,7 +795,8 @@ export default function GpaPage() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </main>

@@ -138,7 +138,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
         <div className="relative h-full">
           <button 
             onClick={() => setIsMenuOpen(!isMenuOpen)} 
-            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-transparent rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-transparent"
+            className="h-14 w-14 outline-none transition-transform duration-200 overflow-hidden flex items-center justify-center bg-[#1E88E5] rounded-full hover:scale-[0.98] active:scale-[0.95] border-2 border-[#1E88E5]"
           >
             {photoUrl ? (
               <img 

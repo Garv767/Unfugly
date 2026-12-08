@@ -114,9 +114,9 @@ export default function ProfilePage() {
   };
 
   const rawDayOrder = getDayOrderForDate(new Date(), calendarData) || profileData?.dayOrder;
-  const dayOrder = (rawDayOrder && rawDayOrder !== '-' && rawDayOrder !== 'N/A' && rawDayOrder !== 'NA')
+  const dayOrder = (rawDayOrder && rawDayOrder !== '-' && rawDayOrder !== 'N/A' && rawDayOrder !== 'NA' && String(rawDayOrder).toLowerCase() !== 'weekend')
     ? (String(rawDayOrder).toLowerCase().startsWith('day') ? rawDayOrder : `Day ${rawDayOrder}`)
-    : 'Weekend';
+    : '-';
 
   const handleDisconnect = async (portal: 'sp' | 'academia') => {
     if (!window.confirm(`Are you sure you want to delete and disconnect your ${portal === 'sp' ? 'Student Portal' : 'Academia'} credentials from the vault?`)) {
@@ -185,7 +185,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 w-full pb-24 lg:pb-12">
+    <div className="w-full pb-36 lg:pb-12">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#333] px-4 py-3 flex items-center justify-between">
         <button
@@ -202,7 +202,7 @@ export default function ProfilePage() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-3xl w-full mx-auto px-4 mt-6 space-y-6">
+      <main className="max-w-3xl w-full mx-auto px-4 mt-6 space-y-6 pb-8">
         {/* Profile Card Header */}
         <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-white/5 to-transparent pointer-events-none rounded-bl-full"></div>
@@ -227,7 +227,7 @@ export default function ProfilePage() {
             {/* Basic Info */}
             <div className="flex-1 text-center sm:text-left space-y-2">
               <h2 className="text-2xl font-bold text-white tracking-tight">
-                {profileData?.name || netId.toUpperCase() || 'Student'}
+                {profileData?.name || netId.toUpperCase() || '-'}
               </h2>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 {profileData?.registrationNo || profileData?.registration_no ? (
@@ -237,7 +237,7 @@ export default function ProfilePage() {
                 ) : null}
               </div>
               <p className="text-sm text-gray-300 pt-1 font-medium">
-                {profileData?.programmeBranch || profileData?.programme_branch || 'Undergraduate Engineering & Technology'}
+                {profileData?.programmeBranch || profileData?.programme_branch || '-'}
               </p>
             </div>
           </div>
@@ -252,7 +252,7 @@ export default function ProfilePage() {
             <div>
               <div className="text-xs text-gray-400 font-medium uppercase tracking-wider">Semester</div>
               <div className="text-lg font-bold text-white mt-0.5">
-                {profileData?.semester ? `Semester ${profileData.semester}` : '—'}
+                {profileData?.semester ? `Semester ${profileData.semester}` : '-'}
               </div>
             </div>
           </div>
@@ -264,7 +264,7 @@ export default function ProfilePage() {
             <div>
               <div className="text-xs text-gray-400 font-medium uppercase tracking-wider">Section</div>
               <div className="text-lg font-bold text-white mt-0.5">
-                {profileData?.section || '—'}
+                {profileData?.section || '-'}
               </div>
             </div>
           </div>
