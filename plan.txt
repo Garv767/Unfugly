@@ -1,0 +1,8 @@
+dialog box for editing timetable
+fix predict
+feedback count fix
+webapp install 
+warning in webapp
+edits sync
+it is automatically loggin out on instaed webapp
+turtorial 
