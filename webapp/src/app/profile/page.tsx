@@ -6,7 +6,7 @@ import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut, ShieldChe
 import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
-import { getCachedUserEntry, notifyProfileUpdated } from '@/utils/profileStorage';
+import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -68,7 +68,7 @@ export default function ProfilePage() {
               const targetKey = `unfuglyData_${resolvedNetId}`;
               const existingRaw = localStorage.getItem(targetKey);
               const existing = existingRaw ? JSON.parse(existingRaw) : {};
-              const updated = { ...existing, ...d };
+              const updated = { ...existing, ...d, tutorial: d.tutorial || existing.tutorial || getTutorialState() };
               delete updated.timetableHTML;
               localStorage.setItem(targetKey, JSON.stringify(updated));
               notifyProfileUpdated();

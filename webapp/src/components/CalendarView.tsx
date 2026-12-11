@@ -392,6 +392,14 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
     touchStartRef.current = null;
   };
 
+  useEffect(() => {
+    const handleTourMinimap = (e: any) => {
+      setMinimapOpen(Boolean(e?.detail?.open));
+    };
+    window.addEventListener('unfuglyTourCalendarMinimap', handleTourMinimap);
+    return () => window.removeEventListener('unfuglyTourCalendarMinimap', handleTourMinimap);
+  }, []);
+
   return (
     <>
       {/* Mobile Toggle Button */}
@@ -433,6 +441,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
             </svg>
           </button>
           <button
+            data-tour="calendar-months-btn"
             className="bg-[#1E88E5] text-white border-none px-4 py-2 rounded-md font-bold cursor-pointer text-sm"
             onClick={() => setMinimapOpen(!minimapOpen)}
           >
@@ -443,6 +452,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
 
       {/* Minimap (Months List + Pagination) - Desktop Sidebar */}
       <aside
+        data-tour="calendar-semester-month"
         className={`
           ${minimapOpen ? 'flex absolute top-[60px] left-0 w-[250px] shadow-[2px_0_10px_rgba(0,0,0,0.5)] z-50 h-[calc(100vh-60px)] bg-[#2a2a2a]' : 'hidden'} 
           lg:flex lg:static lg:w-[170px] xl:w-[190px] lg:bg-[#2a2a2a] lg:m-4 lg:mr-2 lg:rounded-2xl lg:p-4 lg:h-[calc(100vh-32px)]

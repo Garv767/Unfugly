@@ -71,3 +71,30 @@ html {
   animation: pageFadeSlide 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: opacity, transform;
 }
+
+@keyframes tourHandSwipe {
+  0% {
+    transform: translateX(36px) scale(0.95);
+    opacity: 0;
+  }
+  15% {
+    transform: translateX(36px) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateX(-36px) scale(1);
+    opacity: 1;
+  }
+  65% {
+    transform: translateX(-36px) scale(0.95);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(36px) scale(0.95);
+    opacity: 0;
+  }
+}
+
+.tour-hand-swipe {
+  animation: tourHandSwipe 2s ease-in-out infinite;
+}

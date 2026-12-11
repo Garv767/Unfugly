@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import BottomNav from '@/components/BottomNav';
+import MobileTutorial from '@/components/MobileTutorial';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -21,6 +22,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <BottomNav />
+      <MobileTutorial />
     </div>
   );
 }

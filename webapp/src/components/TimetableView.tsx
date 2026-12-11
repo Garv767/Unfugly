@@ -358,6 +358,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     return (
       <div 
         id="editMenu" 
+        data-tour="tt-edit-toolbar"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -642,7 +643,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
      };
 
      return (
-          <div className="lg:hidden" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+          <div data-tour="tt-mobile-dayorder" className="lg:hidden" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
               <div className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-t-xl p-3 shadow-lg">
                    <button 
                      onClick={() => handleDayIndexChange(mobileDayIndex === 0 ? parsedData.days.length - 1 : mobileDayIndex - 1)}
@@ -656,6 +657,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                      </div>
                      <button
                         onClick={downloadTimetable}
+                        data-tour="tt-download"
                         className="bg-[#333] hover:bg-[#444] text-white p-1.5 rounded-lg transition-colors flex items-center justify-center cursor-pointer select-none"
                         title="Download Timetable"
                      >
@@ -839,6 +841,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
         
         <button
            onClick={downloadTimetable}
+           data-tour="tt-download"
            className="bg-[#1e1e1e] border border-[#333] hover:bg-[#2a2a2a] text-white p-2 rounded-full shadow-lg transition-colors ml-auto flex items-center justify-center w-9 h-9"
            title="Download Timetable"
         >

@@ -224,10 +224,10 @@ Status legend:
   > *Status:* In Progress (`[~]`). In-portal extension integration transforming static faculty text columns on Academia and Student Portal into interactive links to `https://www.srmist.edu.in/staff-finder/`, backed by `staffFinderAssistant.js` automated search execution.
 - [ ] eCurricula authenticator key sync
   > *Status:* Pending (`[ ]`). Syncs TOTP authenticator key securely through extension with user verification.
-- [ ] popup.html UI & status update
-  > *Status:* Pending (`[ ]`). Update `extension/popup.html` with modern dark-mode status UI, active portal session indicators, and quick-sync controls.
-- [ ] ask for refresh on extension update
-  > *Status:* Pending (`[ ]`). Detect extension updates via `chrome.runtime.onInstalled` (`reason === 'update'`) / `onUpdateAvailable` and show a non-intrusive banner on active SP & Academia tabs asking the user to refresh.
+- [x] popup.html UI & status update
+  > *Status:* Completed (`[x]`). Updated `extension/popup.html` and `extension/popup.js` with v3.0.1 dark-mode UI, active SP & Academia session status indicators, and portal launch buttons.
+- [x] ask for refresh on extension update
+  > *Status:* Completed (`[x]`). Detects extension updates via `chrome.runtime.onInstalled` (`reason === 'update'`) and displays a non-intrusive refresh banner on active SP & Academia tabs.
 - [ ] exam result
   > *Status:* Pending (`[ ]`). Enhance SP Examination Results page with GPA calculation, clean dark-mode layout, and data sync.
 - [ ] hostel disclaimer - data sync also
@@ -236,14 +236,14 @@ Status legend:
   > *Status:* Pending (`[ ]`). Enhance SP Scribe Request page UI and state tracking.
 - [ ] gpa prediction
   > *Status:* Pending (`[ ]`). In-extension SGPA/CGPA prediction modal using enrolled courses, credits, and simulated internal/external marks.
-- [ ] academia - sp sync
-  > *Status:* Pending (`[ ]`). Bi-directional sync from Academia's Unfuglied page to fetch SP data (exams, hall ticket, results, attendance) inline, including a **Sync SP** button directly on Academia's Unfuglied page (PRE-RELEASE REMINDER).
+- [x] academia - sp sync
+  > *Status:* Completed (`[x]`). Added `+ Sync SP` button on Academia's Unfuglied profile panel backed by `sync_sp_from_academia` in `background.js`.
 - [ ] sp - academia sync refresh session check and retry
   > *Status:* Pending (`[ ]`). Verify Academia session validity during background refresh from SP and automatically retry or prompt inline re-login on session expiry.
-- [ ] remove excess host permissions in manifest (PRE-RELEASE REMINDER)
-  > *Status:* Pending (`[ ]`). Audit and trim unused `host_permissions` in `extension/manifest.json` before publishing the next release (`3.0.1` / `3.1.0`).
-- [ ] fix popup.html and database logging (PRE-RELEASE REMINDER)
-  > *Status:* Pending (`[ ]`). Update `extension/popup.html` UI/status indicators and fix database sync logging/telemetry against the finalized v3 schema before the next release.
+- [x] remove excess host permissions in manifest (PRE-RELEASE REMINDER)
+  > *Status:* Completed (`[x]`). Trimmed unused `host_permissions` (`theajack.github.io`, `localhost:5000`, `zohocdn.com`, redundant `dld.srmist.edu.in`) in `extension/manifest.json` for `3.0.1`.
+- [x] fix popup.html and database logging (PRE-RELEASE REMINDER)
+  > *Status:* Completed (`[x]`). Updated `popup.html` UI/status indicators and deployed `analytics_events` + `user_analytics` + `/api/v2/sync/extension-push` for `3.0.1`.
 - [x] extension SP <-> Academia local session sharing
   > *Status:* Completed (`[x]`). SP Extension and Academia Extension share local browser cookie jars (`unfuglySpSession`, `unfuglyAcadSession`) via `background.js`; backend does not store portal session cookies.
 
@@ -265,3 +265,12 @@ Status legend:
   > *Status:* Pending (`[ ]`). Route-level usage metrics and anonymous performance logging.
 - [ ] admin panel
   > *Status:* Pending (`[ ]`). Administrative dashboard to monitor API health, sync failure rates, and portal availability.
+
+---
+
+## 6. Upcoming Webapp & Architecture Improvements
+
+- [ ] fix API-based feedback submission
+  > *Status:* Pending (`[ ]`). Investigate and fix API-based faculty feedback submission flow across webapp `/feedback` and backend endpoints.
+- [ ] separate mobile and desktop views into distinct files (code-splitting)
+  > *Status:* Pending (`[ ]`). Split mobile and desktop view components into separate files with dynamic/conditional loading so only the active viewport's view is transmitted, reducing bundle bloat and improving efficiency.

@@ -11,7 +11,7 @@ import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { CalendarRange, LogOut, Rocket, ShieldCheck, RefreshCw, X, Eye, EyeOff, KeyRound, User, Award, BookOpen } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
-import { getCachedUserEntry, notifyProfileUpdated } from '@/utils/profileStorage';
+import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -138,7 +138,10 @@ export default function Dashboard() {
       // Only save to localStorage if we have any data
       if (cachedData.profileData || cachedData.attendanceData || cachedData.marksData || cachedData.timetableHTML) {
         const targetKey = `unfuglyData_${cachedData.netId}`;
-        const dataToSave = { ...cachedData };
+        const dataToSave = {
+          ...cachedData,
+          tutorial: cachedData.tutorial || getTutorialState(),
+        };
         delete dataToSave.timetableHTML;
         localStorage.setItem(targetKey, JSON.stringify(dataToSave));
         notifyProfileUpdated();
@@ -335,7 +338,11 @@ export default function Dashboard() {
           const saveNetId = mergedData.netId || net_id;
           if (saveNetId && (mergedData.profileData || mergedData.attendanceData)) {
             try {
-              const cacheCopy = { ...mergedData, netId: saveNetId };
+              const cacheCopy = {
+                ...mergedData,
+                netId: saveNetId,
+                tutorial: mergedData.tutorial || getTutorialState(),
+              };
               delete cacheCopy.timetableHTML;
               localStorage.setItem(`unfuglyData_${saveNetId}`, JSON.stringify(cacheCopy));
               notifyProfileUpdated();

@@ -57,6 +57,7 @@ export default function AttendancePredict({ attendanceData, courseData }: { atte
     <>
       <button 
         onClick={() => setIsOpen(true)}
+        data-tour="attendance-predict"
         className="flex items-center text-sm font-semibold bg-[#333] hover:bg-[#444] text-white px-4 py-1.5 rounded-full transition-all ml-4"
       >
         <span className="mr-1.5 text-lg leading-none"></span> ✦ Predict

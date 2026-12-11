@@ -20,6 +20,15 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [activeInfoIndex]);
 
+  useEffect(() => {
+    const handleTourMarksInfo = (e: any) => {
+      const open = Boolean(e?.detail?.open);
+      setActiveInfoIndex(open ? 0 : null);
+    };
+    window.addEventListener('unfuglyTourMarksInfo', handleTourMarksInfo);
+    return () => window.removeEventListener('unfuglyTourMarksInfo', handleTourMarksInfo);
+  }, []);
+
   return (
     <div className="space-y-4">
       {(!data.marksData || data.marksData.length === 0) && isBgScraping ? (
@@ -103,6 +112,7 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                       </span>
                       
                       <div 
+                         data-tour={i === 0 ? 'marks-info-btn' : undefined}
                          className="text-gray-500 hover:text-white cursor-pointer relative z-50"
                          onClick={(e) => {
                              e.stopPropagation();
@@ -117,6 +127,7 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                          
                          <div 
                             ref={activeInfoIndex === i ? infoRef : null}
+                            data-tour={i === 0 ? 'marks-info-popup' : undefined}
                             className={`absolute right-0 top-6 bg-[#1a1a2e] border border-[#333] rounded-[10px] shadow-[0_6px_24px_rgba(0,0,0,0.6)] transition-all z-50 p-[14px_16px] min-w-[260px] text-left cursor-default pointer-events-auto leading-[1.7] ${activeInfoIndex === i ? 'opacity-100 visible' : 'opacity-0 invisible hidden md:group-hover:block lg:group-hover:block'}`} 
                             onClick={(e) => e.stopPropagation()}
                          >

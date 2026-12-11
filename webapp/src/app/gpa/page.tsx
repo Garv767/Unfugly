@@ -347,6 +347,11 @@ export default function GpaPage() {
         }
       })
       .catch(() => {});
+    const handleTourPastGpa = (e: any) => {
+      setIsPastRecordOpen(Boolean(e?.detail?.open));
+    };
+    window.addEventListener('unfuglyTourPastGpa', handleTourPastGpa);
+    return () => window.removeEventListener('unfuglyTourPastGpa', handleTourPastGpa);
   }, []);
 
   // Save GPA pastSemesters to localStorage
@@ -552,7 +557,7 @@ export default function GpaPage() {
           </div>
 
           {/* Unified Previous Cumulative & Completed Semesters Record Accordion (Closed by default) */}
-          <div className="bg-[#1e1e1e] border border-[#333] rounded-xl overflow-hidden shadow-lg transition-all duration-200">
+          <div data-tour="gpa-past-credits" className="bg-[#1e1e1e] border border-[#333] rounded-xl overflow-hidden shadow-lg transition-all duration-200">
             <button
               type="button"
               onClick={() => setIsPastRecordOpen(!isPastRecordOpen)}
@@ -640,7 +645,7 @@ export default function GpaPage() {
           </div>
 
           <div className="space-y-2.5">
-            {courses.map((c) => {
+            {courses.map((c, courseIdx) => {
               const remainingInternalMax = getRemainingInternalMax(c);
               const internalMax = getInternalMaxMarks(c.isFullyInternal, c.is26Reg);
               const canAddExpectedInternal = remainingInternalMax > 0;
@@ -678,7 +683,10 @@ export default function GpaPage() {
                   </div>
 
                   {/* Expected Remaining Internals (BODMAS Calculator) + 26 Reg End-Sem */}
-                  <div className="mt-2.5 flex flex-wrap items-end gap-3">
+                  <div
+                    data-tour={courseIdx === 0 ? 'gpa-bodmas-calc' : undefined}
+                    className="mt-2.5 flex flex-wrap items-end gap-3"
+                  >
                     <div className="flex flex-col">
                       {c.expectedInternalError && (
                         <span className="text-[11px] text-red-400 font-medium mb-1">

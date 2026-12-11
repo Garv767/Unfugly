@@ -60,3 +60,48 @@ export function notifyProfileUpdated(): void {
     window.dispatchEvent(new CustomEvent('unfuglyProfileUpdated'));
   }
 }
+
+export type TutorialStatus = 'not_done' | 'completed' | 'skipped';
+export type TutorialSurface = 'webapp' | 'extension_acad' | 'extension_sp';
+
+export interface TutorialState {
+  webapp: TutorialStatus;
+  extension_acad: TutorialStatus;
+  extension_sp: TutorialStatus;
+}
+
+const DEFAULT_TUTORIAL_STATE: TutorialState = {
+  webapp: 'not_done',
+  extension_acad: 'not_done',
+  extension_sp: 'not_done',
+};
+
+export function getTutorialState(): TutorialState {
+  if (typeof window === 'undefined') return { ...DEFAULT_TUTORIAL_STATE };
+  const entry = getCachedUserEntry();
+  const saved = entry?.data?.tutorial;
+  return {
+    webapp: saved?.webapp || 'not_done',
+    extension_acad: saved?.extension_acad || 'not_done',
+    extension_sp: saved?.extension_sp || 'not_done',
+  };
+}
+
+export function setTutorialStatus(surface: TutorialSurface, status: TutorialStatus): void {
+  if (typeof window === 'undefined') return;
+  const entry = getCachedUserEntry();
+  if (!entry?.key || !entry?.data) return;
+  try {
+    const current = getTutorialState();
+    const updated = {
+      ...entry.data,
+      tutorial: {
+        ...current,
+        [surface]: status,
+      },
+    };
+    localStorage.setItem(entry.key, JSON.stringify(updated));
+  } catch {
+    // Ignore storage write errors
+  }
+}
