@@ -3,8 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut, ShieldCheck, KeyRound, Trash2 } from 'lucide-react';
-import BottomNav from '@/components/BottomNav';
-import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 import ThemePicker from '@/components/ThemePicker';

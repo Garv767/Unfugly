@@ -3,8 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useMemo } from 'react';
 import { ChevronLeft, BookOpen, Calendar, Clock, MapPin, Hash, Sparkles, RefreshCw, Download, CalendarClock, Zap } from 'lucide-react';
-import BottomNav from '@/components/BottomNav';
-import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry } from '@/utils/profileStorage';
 

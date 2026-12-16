@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import html2canvas from 'html2canvas';
 import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
 import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
@@ -333,6 +332,8 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
       // Give a tiny tick for DOM insertion
       await new Promise(res => setTimeout(res, 50));
 
+      // Loaded on demand: the screenshot library is large and only needed for this download.
+      const html2canvas = (await import('html2canvas')).default;
       const canvas = await html2canvas(cloneTable || clone, {
         backgroundColor: '#000000',
         scale: 2,

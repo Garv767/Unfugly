@@ -63,6 +63,25 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+
+  // The page reports the build assets it loaded before this worker took control (including
+  // code-split chunks such as the sidebar or bottom nav, which are not listed in the HTML).
+  if (event.data && event.data.type === 'CACHE_URLS' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        await Promise.allSettled(
+          event.data.urls.slice(0, 200).map(async (raw) => {
+            const url = new URL(raw, self.location.origin);
+            if (url.origin !== self.location.origin || !url.pathname.startsWith('/_next/static/')) return;
+            if (await cache.match(url.pathname, { ignoreSearch: true })) return;
+            const res = await fetch(url.pathname, { credentials: 'same-origin' });
+            if (res.ok) await cache.put(url.pathname, res);
+          })
+        );
+      })()
+    );
+  }
 });
 
 function isStaticAsset(url) {

@@ -200,3 +200,37 @@ change, backgrounds stay dark (no light theme); a few non-accent hardcoded color
 intentionally unchanged; I did not click through every page for visual regressions, only the profile page, shell and
 tutorial/PWA components via their computed styles. The amber and emerald base colors are slightly darker than their usual
 "500" shades to keep white button text readable.
+
+## Prompt 8 — Code-splitting (mobile/desktop)
+**Goal:** the `[ ]` item "separate mobile and desktop views (code-splitting)": send only what the active viewport needs.
+
+**Changes**
+- `utils/useIsDesktop.ts` (new): `matchMedia('(min-width: 1024px)')` hook; `null` until known.
+- `components/AppShell.tsx`: `DesktopSidebar` and `BottomNav` are `next/dynamic` chunks loaded only for their viewport
+  (a same-size placeholder holds the sidebar's space so nothing shifts); `MobileTutorial` loads after first paint.
+- `components/TimetableView.tsx`: `html2canvas` is imported on demand when the student downloads the timetable image.
+- Removed dead `BottomNav`/`DesktopSidebar`/`AttendancePredict` imports from four pages (they were not rendered there but
+  would have pulled the components back into the main bundle).
+- `public/sw.js` + `PwaManager.tsx`: the page reports the build assets it loaded to the service worker (`CACHE_URLS`),
+  because split chunks are not listed in the HTML and would otherwise be missing offline on a fresh install.
+
+**Measured (up-front JS referenced by each route's HTML, production build):**
+| Route | Before | After |
+|---|---|---|
+| /dashboard | 854 KB (243 KB gzip) | 634 KB (193 KB gzip) |
+| /login | 626 KB (187 KB) | 600 KB (180 KB) |
+| other routes | ~595-613 KB (~183 KB) | ~569-587 KB (~177 KB) |
+
+**Verification:** `tsc` and `next build` pass. In the browser on a production build: at 1024px the sidebar chunk loads and
+the bottom-nav chunk does not; at 375px the reverse; `html2canvas` is not fetched on load; the tutorial still opens from
+its event; after one visit the sidebar and tutorial chunks are in the worker cache and the sidebar renders with the server stopped.
+
+**Mistake caught:** my first "after" measurement was wrong (it showed ~408 KB everywhere). Stopping a background task had
+not killed its Node server on Windows, so the new server failed to bind and I measured a stale process. I found three such
+leftover servers of mine (ports 3003-3005), confirmed by command line, killed them and re-measured; the table has the real numbers.
+
+**Not done / notes:** the mobile and desktop halves inside `TimetableView` (52 KB source) and `CalendarView` (46 KB) are
+still one file each; splitting them means extracting shared state into hooks, a larger refactor. The image download itself
+was not clicked (no timetable data without a backend), only confirmed to compile and to no longer load up front. A device
+that first visits on desktop and then goes offline at phone width will not have the bottom-nav chunk cached. Service worker
+registration fails in the test browser on ad-hoc ports (unrelated to this change; it works on the launch-config server).

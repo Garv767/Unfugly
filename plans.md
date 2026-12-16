@@ -272,5 +272,5 @@ Status legend:
 
 - [ ] fix API-based feedback submission
   > *Status:* Pending (`[ ]`). Investigate and fix API-based faculty feedback submission flow across webapp `/feedback` and backend endpoints.
-- [ ] separate mobile and desktop views into distinct files (code-splitting)
-  > *Status:* Pending (`[ ]`). Split mobile and desktop view components into separate files with dynamic/conditional loading so only the active viewport's view is transmitted, reducing bundle bloat and improving efficiency.
+- [~] separate mobile and desktop views into distinct files (code-splitting)
+  > *Status:* Partially Implemented (`[~]`). The app shell is now split by viewport: `AppShell` loads `DesktopSidebar` only at the `lg` breakpoint and up and `BottomNav` only below it (via `next/dynamic` and a `useIsDesktop` hook, with a same-size placeholder so the layout does not shift), and the tutorial loads after first paint. `html2canvas` (timetable image download) is imported on demand. Up-front JS on the dashboard fell from 854 KB to 634 KB (243 KB to 193 KB gzipped); other routes fell about 25 KB. The service worker now also caches the split chunks a page actually loaded, so they work offline. Remaining: the mobile and desktop halves inside `TimetableView` and `CalendarView` still live in one file each and ship together; splitting them needs their shared state pulled into hooks first.

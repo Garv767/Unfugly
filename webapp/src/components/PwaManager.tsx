@@ -55,7 +55,28 @@ export default function PwaManager() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
     const build = encodeURIComponent(process.env.NEXT_PUBLIC_BUILD_ID || 'dev');
-    const register = () => navigator.serviceWorker.register(`/sw.js?v=${build}`, { scope: '/' }).catch(() => {});
+    // Tell the worker which build assets this page loaded, so code-split chunks (sidebar, bottom
+    // nav, tutorial) that are not listed in the HTML are available offline too.
+    const reportLoadedAssets = () => {
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          const urls = Array.from(
+            new Set(
+              performance
+                .getEntriesByType('resource')
+                .map((e) => e.name)
+                .filter((u) => u.includes('/_next/static/'))
+            )
+          );
+          if (urls.length) reg.active?.postMessage({ type: 'CACHE_URLS', urls });
+        })
+        .catch(() => {});
+    };
+    const register = () =>
+      navigator.serviceWorker
+        .register(`/sw.js?v=${build}`, { scope: '/' })
+        .then(() => window.setTimeout(reportLoadedAssets, 3000))
+        .catch(() => {});
     if (document.readyState === 'complete') register();
     else window.addEventListener('load', register, { once: true });
   }, []);
