@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
+import PwaManager from "@/components/PwaManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,6 +18,14 @@ export const metadata: Metadata = {
   title: "Unfugly",
   description: "Your SRM Academia experience, radically simplified.",
   manifest: "/manifest.json",
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Unfugly",
+    statusBarStyle: "black",
+  },
 };
 
 export const viewport = {
@@ -44,6 +53,7 @@ export default function RootLayout({
         <AppShell>
           {children}
         </AppShell>
+        <PwaManager />
       </body>
     </html>
   );

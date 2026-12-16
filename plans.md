@@ -133,8 +133,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Profile card shows only Name, Reg No, Program, Semester, Section (e.g. L1), and Day Order; redundant portal labels removed.
 - [x] scoped manual refresh per view
   > *Status:* Completed (`[x]`). Independent refresh buttons on Calendar (`scope=calendar`), GPA (`scope=gpa`), Exams (`scope=exams`), and Dashboard (`scope=all`).
-- [~] webapp install (PWA install prompt, manifest, service worker)
-  > *Status:* Partially Implemented (`[~]`). `manifest.json` and standalone PWA display mode configured; custom in-app install prompt banner and offline service worker pending.
+- [x] webapp install (PWA install prompt, manifest, service worker)
+  > *Status:* Implemented (`[x]`). `manifest.json` now has `id`/`scope` and 192, 512 and maskable 512 icons (plus an Apple touch icon), which Chrome needs to treat the app as installable. `PwaManager` registers `/sw.js?v=<build id>` (production only) and shows a dismissible install banner: the native prompt on Chromium, "Share, Add to Home Screen" instructions on iOS. It appears 6s after load, never on `/login`, not while the first-run tutorial is pending, never when already installed or standalone, and stays dismissed for 14 days. The service worker caches only same-origin static assets and the prerendered page shells (it warms the main pages and the JS chunks they need), serves `/offline.html` for pages never opened, and never touches `/api/` or cross-origin requests, so no student data is cached. Each deploy installs a fresh worker and drops the old caches. Verified in a production build, including opening cached pages with the server stopped. Not verified on a real iOS device or through a real Chromium install prompt. The new icons are upscaled from the 128px original, so supply a hi-res source for crisper ones.
 - [ ] warning in webapp
   > *Status:* Pending (`[ ]`). Session timeout and portal maintenance warning banners.
 - [ ] invite old user again

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121212">
+  <title>Offline - Unfugly</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;background:#121212;color:#e5e7eb;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+    img{width:72px;height:72px;border-radius:18px}
+    h1{margin:6px 0 0;font-size:1.25rem}
+    p{margin:0;max-width:22rem;font-size:.9rem;line-height:1.5;color:#9ca3af}
+    button{margin-top:8px;padding:.7rem 1.6rem;border:0;border-radius:.6rem;background:#1E88E5;color:#fff;font-weight:700;font-size:.9rem;cursor:pointer}
+    button:active{transform:scale(.98)}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icon-192.png" alt="" width="72" height="72">
+    <h1>You are offline</h1>
+    <p>Unfugly could not reach the network, and this page has not been saved for offline use yet. Open it once while online, or try again when your connection returns.</p>
+    <button onclick="location.reload()">Try again</button>
+  </main>
+  <script>
+    window.addEventListener('online', function () { location.reload(); });
+  </script>
+</body>
+</html>

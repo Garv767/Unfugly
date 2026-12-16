@@ -1,6 +1,11 @@
 {
+  "id": "/",
   "short_name": "Unfugly",
   "name": "Unfugly",
+  "description": "Your SRM Academia experience, radically simplified.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
   "icons": [
     {
       "src": "/favicon.ico",
@@ -8,12 +13,26 @@
       "type": "image/x-icon"
     },
     {
-      "src": "/icon.png",
+      "src": "/icon-192.png",
       "type": "image/png",
-      "sizes": "128x128"
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/dashboard?tab=Timetable",
+  "scope": "/",
   "background_color": "#121212",
   "theme_color": "#121212",
   "display": "standalone",

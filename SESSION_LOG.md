@@ -89,3 +89,46 @@ shows Copy report; success path (stubbed fetch) posted the expected payload and 
 
 **Not done / notes:** screenshot attachments (analytics rows are a small event stream, not blob
 storage) and an admin view of `issue_report` events. No backend change was needed.
+
+## Prompt 5 — PWA install prompt + offline service worker
+**Goal:** Finish the `[~]` "webapp install" item: custom install prompt and an offline service worker.
+
+**Changes**
+- `webapp/public/manifest.json`: added `id`, `scope`, `description`, categories, and real 192 / 512 /
+  maskable-512 icons (only a 128px icon existed, so the app was not installable).
+- `webapp/public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`
+  (new): generated from the 128px original with a throwaway script, so they are upscaled and slightly
+  soft. A hi-res source logo would improve them.
+- `webapp/public/sw.js` (new): same-origin GET only. Navigations are network-first with a cached-shell
+  fallback, then `/offline.html`; hashed `/_next/static` files are cache-first; other static files are
+  stale-while-revalidate. Install warms `/`, `/dashboard`, `/calendar`, `/exams`, `/gpa`, `/profile` and the
+  JS/CSS chunks those pages reference. It never handles `/api/` or cross-origin requests, so nothing
+  user-specific is cached (shared-device safe). The cache version comes from `?v=<build id>`, so each
+  deploy installs a new worker and deletes the old caches.
+- `webapp/public/offline.html` (new): dark, responsive offline page with a retry button.
+- `webapp/src/components/PwaManager.tsx` (new, mounted in `layout.tsx`): registers the worker (production
+  only) and shows the install banner. Chromium: captures `beforeinstallprompt` and shows an Install
+  button. iOS: shows "Share, Add to Home Screen" instructions. Shows 6s after load, not on `/login`, not
+  while the tutorial is pending, never when installed/standalone; "Not now" suppresses it for 14 days.
+  Responsive: full-width card above the floating bottom nav on mobile, 352px card bottom-right from `sm`.
+- `layout.tsx`: Apple touch icon and `appleWebApp` metadata. `next.config.ts`: `NEXT_PUBLIC_BUILD_ID`
+  and no-cache headers for `/sw.js`.
+
+**Bugs found and fixed while testing**
+1. The worker warmed page HTML but not the JS chunks, so a fresh install could not hydrate offline. It now
+   precaches the chunks each warmed page references, and ignores `?dpl=` queries when matching them.
+2. `sw.js` is identical between deploys, so browsers would never update it; versioned via `?v=<build id>`.
+3. Precached icons were stored in a different cache than the asset handler searched, so the banner icon
+   failed offline; the handler now searches all caches.
+
+**Verification:** `tsc --noEmit` and `next build` pass. In a production build in the browser: worker
+activates and controls the page, manifest icons resolve at their declared sizes, an upgrade replaces old
+caches, and with the server stopped `/calendar` loads and hydrates from cache while a never-visited page
+shows the offline page. Banner appears only after the delay, the native mini-infobar is suppressed,
+Install calls `prompt()` once and records the install, "Not now" records the dismissal, and layout is
+correct at 375x812 (clears the bottom nav by 40px) and 1024x768. Test worker, caches and storage were
+removed from the browser afterwards.
+
+**Not verified:** a real Chromium install flow (the prompt event was simulated), the iOS instructions on
+a real device, and behaviour on Vercel (`?dpl=` skew-protection paths were handled but not exercised).
+**Possible follow-up:** an "Install app" entry in the menus so a dismissed banner can be reopened.
