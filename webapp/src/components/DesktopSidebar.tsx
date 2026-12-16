@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays } from 'lucide-react';
+import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays, Bug } from 'lucide-react';
+import { openReportIssue } from '@/components/ReportIssueModal';
 import { getCachedUserEntry, getCachedAuthProfile } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -226,6 +227,14 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
             );
           })}
         </div>
+
+        <button
+          onClick={openReportIssue}
+          className="mt-2.5 w-full text-center py-2 px-3 text-xs font-semibold text-gray-300 hover:bg-white/5 hover:text-white rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
+        >
+          <Bug className="w-3.5 h-3.5 text-[#64B5F6]" />
+          <span>Report an issue</span>
+        </button>
 
         {/* Dedicated Red Logout Button */}
         <div className="mt-2.5">

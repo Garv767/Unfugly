@@ -62,3 +62,30 @@ session's branch, not yet on backend `main`. Webapp is local-first so it works a
 - **Verified:** `npm install` done; `npx tsc --noEmit` passes (exit 0, no errors) and
   `npm run build` (Next.js 16) compiles successfully and generates all 12 pages — both
   the OD/ML feature and the timetable modal build cleanly. Committed on `feature/v3-architecture`.
+
+## Prompt 4 — Report-an-issue modal
+**Goal:** Implement the pending "report an issue/bug" item with pre-filled route/device context and error traces.
+
+**Changes**
+- `webapp/src/components/ReportIssueModal.tsx` (new): category chips + description (5–1000 chars).
+  Auto-attaches route, viewport/screen, user agent, standalone (PWA) flag, language, online state,
+  NetID (from the local cache) and the last 5 runtime errors (buffered via `window` `error` /
+  `unhandledrejection` listeners). Sends an `issue_report` event to the existing
+  `POST /api/v2/analytics/track` (plain `fetch`, so a failure can never trigger the 401 logout
+  flow). If sending fails, shows a "Copy report" fallback. Opened through a `unfuglyOpenReport`
+  window event (`openReportIssue()` helper), same pattern as the tutorial.
+- `AppShell.tsx`: mounts the modal once for all pages.
+- `DesktopSidebar.tsx` (button above Logout) and `BottomNav.tsx` (entry in the mobile avatar menu)
+  launch it.
+- `plans.md`: item moved to `[~]`.
+
+**Responsiveness:** bottom sheet on mobile, centered `max-w-md` dialog from `sm`, `max-h-[92dvh]`
+with an internally scrolling body so it fits short landscape screens.
+
+**Verification (Node is now available):** `tsc --noEmit` and `next build` pass. Ran the dev server and
+checked in the browser: bottom-aligned sheet at 375x812; fits and scrolls at 667x375 landscape with
+Send reachable; centered 448px dialog at 1024x768; Esc closes; Send enables after typing; failure path
+shows Copy report; success path (stubbed fetch) posted the expected payload and showed the thank-you state.
+
+**Not done / notes:** screenshot attachments (analytics rows are a small event stream, not blob
+storage) and an admin view of `issue_report` events. No backend change was needed.

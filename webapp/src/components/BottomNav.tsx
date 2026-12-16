@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { CalendarDays, CheckSquare, BarChart2, CalendarRange, Rocket, User, Award, BookOpen, LogOut, ChevronRight, Sparkles } from 'lucide-react';
+import { CalendarDays, CheckSquare, BarChart2, CalendarRange, Rocket, User, Award, BookOpen, LogOut, ChevronRight, Sparkles, Bug } from 'lucide-react';
+import { openReportIssue } from '@/components/ReportIssueModal';
 import { useEffect, useState } from 'react';
 import { UnfuglyLog } from '../utils/logger';
 import { getCachedUserEntry, getCachedAuthProfile } from '../utils/profileStorage';
@@ -215,6 +216,17 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
                  <span className="flex items-center gap-3">
                    <Sparkles className="w-4 h-4 text-[#64B5F6]" strokeWidth={1.8} />
                    <span>App Tutorial</span>
+                 </span>
+                 <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
+               </button>
+
+               <button
+                 onClick={() => { setIsMenuOpen(false); openReportIssue(); }}
+                 className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
+               >
+                 <span className="flex items-center gap-3">
+                   <Bug className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
+                   <span>Report an issue</span>
                  </span>
                  <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
                </button>

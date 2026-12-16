@@ -139,8 +139,8 @@ Status legend:
   > *Status:* Pending (`[ ]`). Session timeout and portal maintenance warning banners.
 - [ ] invite old user again
   > *Status:* Pending (`[ ]`). Automated re-engagement prompt and referral flow allowing active students to invite previous users back to Unfugly when new semester features or portals go live.
-- [ ] report an issue/bug
-  > *Status:* Pending (`[ ]`). Quick in-app bug and issue reporting modal on all pages with pre-filled route/device context, error traces, and screenshot attachment support.
+- [~] report an issue/bug
+  > *Status:* Partially Implemented (`[~]`). `ReportIssueModal` (mounted in `AppShell`, opened from the desktop sidebar and the mobile avatar menu) collects a category and description and auto-attaches route, viewport, device, standalone/PWA flag, NetID and the last 5 runtime errors. It posts an `issue_report` event to the existing `POST /api/v2/analytics/track` (no new backend route) and offers a copy-report fallback if the send fails. Responsive: bottom sheet on mobile, centered dialog on larger screens. Remaining: screenshot attachments (needs file storage; the analytics event stream is not suited to binaries) and an admin view of `issue_report` events.
 - [ ] themes (theme selector & custom aesthetic accents)
   > *Status:* Pending (`[ ]`). Theme customizer allowing custom accent colors (blue, purple, emerald, amber) on dark background.
 - [ ] pyq (previous year question paper bank & exam trend analysis)
