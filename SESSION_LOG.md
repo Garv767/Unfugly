@@ -275,3 +275,29 @@ in-app navigation while offline).
 **Verified in this review:** themed glow shadows resolve correctly for each theme; clicking a sidebar link while offline
 loads the cached page (through a full page load); the backend merges overrides, so the OD/ML write does not clobber CGPA
 or timetable edits.
+
+## Prompt 10 — Note from the backend session: v3 extension sync contract (no code changed)
+**Source:** message from the backend session (unfugly-backend `feature/v3-architecture`, backend commit 41b37d7). It asks
+that, when the extension is picked up, it moves off the v1 endpoints. Nothing was started; this entry records the
+request and corrects an earlier mistake.
+
+**Correction to Prompt 6:** I wrote that the extension lives in a separate repo. That was wrong. It is in this repo under
+`extension/` (`popup.html`, `popup.js`, `academia/`, `sp/`, `background.js`, ...).
+
+**What the migration would touch (read-only survey):**
+- `extension/academia/analytics.js:71` posts to `/api/v1/user/save` -> should become `POST /api/v2/sync/extension-push`.
+- `extension/academia/content.js:1056` and `:3332` read `/api/v1/user/get/:netId` -> should become `GET /api/v2/sync/bundle`
+  (404 with `code: 'NO_DATA'` until the first push).
+- New error cases to handle: 401 `SESSION_EXPIRED`, 403 `PORTAL_ACCOUNT_MISMATCH`.
+- Other v1 calls remain and are not covered by the new contract: `feedback/increment` (content.js:1664), `calendar`
+  (api/calendar.js), and the webapp dashboard's own `/api/v1/user/save` call (dashboard/page.tsx:353).
+- The popup has no Student Portal password form; the only password field found is an Academia one in `sp/sp_content.js`.
+
+**Scope note:** `extension/background.js`, `offscreen.html`, `offscreen.js`, `lib/onnx/*` and `sp/sp_content.js` contain
+portal bot-protection handling, which is outside this session's scope and would be left untouched. The endpoint changes
+above are in `academia/analytics.js` and `academia/content.js`.
+
+**Backend caveats passed on:** covers Academia (batch < 2030) students only; a database migration
+(`migrations/20261217_user_academic_snapshots.sql`) still has to be applied before pushes persist.
+
+**Contract:** `docs/EXTENSION_CONTRACT.md` in unfugly-backend.
