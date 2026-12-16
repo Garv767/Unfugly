@@ -11,6 +11,7 @@ import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { CalendarRange, LogOut, Rocket, ShieldCheck, RefreshCw, X, Eye, EyeOff, KeyRound, User, Award, BookOpen } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
+import { useAuthMethods, isSpPasswordRetired } from '@/utils/authMethods';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -30,6 +31,7 @@ function getISTString() {
 
 export default function Dashboard() {
   const router = useRouter();
+  const { methods: authMethods } = useAuthMethods();
   const [activeTab, setActiveTab] = useState('Timetable');
   const isTabInitialized = useRef(false);
 
@@ -411,6 +413,12 @@ export default function Dashboard() {
         })
       });
       const result = await res.json();
+      if (isSpPasswordRetired(res, result)) {
+        // Retired mid-session: drop the password prompt and show the extension guidance instead.
+        setShowUpdatePasswordModal(false);
+        setNewSpPassword('');
+        return;
+      }
       if (!res.ok || !result.success) {
         throw new Error(result.error || 'Failed to update password');
       }
@@ -542,7 +550,7 @@ export default function Dashboard() {
                
                <div className="max-w-[1400px] mx-auto space-y-12 pb-4 lg:pb-0">
                    {/* Student Portal Password Update Banner only when credentials explicitly invalid */}
-                   {requiresPasswordUpdate && (
+                   {requiresPasswordUpdate && authMethods.spPassword && (
                       <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-between text-xs animate-in fade-in">
                         <div className="flex items-center gap-2 text-red-300">
                           <span className="text-base">⚠️</span>
@@ -554,6 +562,23 @@ export default function Dashboard() {
                         >
                           Re-enter Password
                         </button>
+                      </div>
+                   )}
+                   {/* Student Portal password login is retired: no password prompt, point to the extension instead */}
+                   {requiresPasswordUpdate && !authMethods.spPassword && (
+                      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs animate-in fade-in">
+                        <div className="flex items-center gap-2 text-amber-200">
+                          <span className="text-base">⚠️</span>
+                          <span>Your Student Portal session has expired, so showing your last synced data. Reconnect with the Unfugly extension while signed in to the Student Portal.</span>
+                        </div>
+                        <a
+                          href="https://extension.unfugly.app"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-black font-bold rounded-lg transition-colors shrink-0 text-center"
+                        >
+                          Get Extension
+                        </a>
                       </div>
                    )}
 

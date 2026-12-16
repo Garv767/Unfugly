@@ -4,8 +4,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, ShieldCheck, Lock, Mail, ArrowRight, KeyRound, Sparkles, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { silentRefreshToken } from '@/utils/apiClient';
+import { useAuthMethods, isSpPasswordRetired } from '@/utils/authMethods';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
+const SP_RETIRED_MESSAGE =
+  'Student Portal password sign-in is no longer available (the portal now uses Google sign-in). Please continue with an Email OTP instead.';
 
 interface UserProfile {
   user_net_id: string;
@@ -13,10 +17,14 @@ interface UserProfile {
   gender?: string | null;
   registration_no?: string | null;
   batch_year?: number | null;
-  has_academia_access?: boolean;
+  // null = batch unknown. Never treat it as "true": only ask for an Academia password when `needs` says so.
+  has_academia_access?: boolean | null;
   has_sp_connected?: boolean;
   has_academia_connected?: boolean;
 }
+
+/** What the backend says is still missing after login: batch | sp_link | sp_reconnect | academia_link | gender. */
+type AuthNeed = string;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,8 +32,11 @@ export default function LoginPage() {
   // Tab State: 'login' | 'register'
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
 
-  // Login Method: 'sp' (Student Portal default) | 'password' | 'otp'
-  const [loginMethod, setLoginMethod] = useState<'sp' | 'password' | 'otp'>('sp');
+  // Which login methods the backend currently offers (Student Portal password is retired by default).
+  const { methods: authMethods } = useAuthMethods();
+
+  // Login Method: 'otp' (default) | 'password' | 'sp' (only when the backend re-enables it)
+  const [loginMethod, setLoginMethod] = useState<'sp' | 'password' | 'otp'>('otp');
 
   // Registration Step: 'form' | 'verify'
   const [registerStep, setRegisterStep] = useState<'form' | 'verify'>('form');
@@ -109,7 +120,7 @@ export default function LoginPage() {
           .then(res => res.json())
           .then(data => {
             if (data && data.user) {
-              handlePostLoginCheck(data.profile, token);
+              handlePostLoginCheck(data.profile, token, data.needs);
             }
           })
           .catch(() => {});
@@ -135,7 +146,7 @@ export default function LoginPage() {
               localStorage.setItem('unfugly_refresh_token', ref);
             }
             if (tok) {
-              handlePostLoginCheck(data.profile, tok);
+              handlePostLoginCheck(data.profile, tok, data.needs);
             }
           })
           .catch(() => {})
@@ -202,6 +213,12 @@ export default function LoginPage() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (isSpPasswordRetired(res, data)) {
+          // Retired: not an error to show verbatim, just steer the student to OTP.
+          setLoginMethod('otp');
+          setError(SP_RETIRED_MESSAGE);
+          return;
+        }
         if (data.isInvalidCredentials || (data.error && data.error.toLowerCase().includes('user id or password entered is invalid'))) {
           throw new Error('Invalid login credentials: The NetID or Student Portal password entered is invalid.');
         } else if (data.isAccountLocked || (data.error && data.error.toLowerCase().includes('locked'))) {
@@ -223,8 +240,8 @@ export default function LoginPage() {
 
       setActiveProfile(data.profile);
 
-      // Check if senior batch requires Academia password
-      if (data.requiresAcademiaPassword) {
+      // Only ask for an Academia password when the backend says it is needed.
+      if (data.requiresAcademiaPassword || (Array.isArray(data.needs) && data.needs.includes('academia_link'))) {
         setPortalStep('academia');
         setShowPortalModal(true);
       } else {
@@ -257,7 +274,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) {
         if (data.code === 'NO_PASSWORD_SET') {
-          setError(data.error || "No separate Unfugly password has been set for this account yet. Please sign in via Student Portal or Email OTP.");
+          setError(data.error || "No separate Unfugly password has been set for this account yet. Please sign in with an Email OTP.");
           return;
         }
         throw new Error(data.error || 'Login failed');
@@ -273,7 +290,7 @@ export default function LoginPage() {
         localStorage.setItem('unfugly_refresh_token', refresh);
       }
 
-      handlePostLoginCheck(data.profile, token);
+      handlePostLoginCheck(data.profile, token, data.needs);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -342,7 +359,7 @@ export default function LoginPage() {
         localStorage.setItem('unfugly_refresh_token', refresh);
       }
 
-      handlePostLoginCheck(data.profile, token);
+      handlePostLoginCheck(data.profile, token, data.needs);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -424,7 +441,7 @@ export default function LoginPage() {
       }
 
       setSuccessMsg('Email verified successfully! Connecting portals...');
-      handlePostLoginCheck(data.profile, token);
+      handlePostLoginCheck(data.profile, token, data.needs);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -556,14 +573,33 @@ export default function LoginPage() {
   // ─────────────────────────────────────────────────────────────
   // 4. Post-Login Routing & Portal Check
   // ─────────────────────────────────────────────────────────────
-  const handlePostLoginCheck = (profile: UserProfile | null, token: string) => {
+  const handlePostLoginCheck = (profile: UserProfile | null, token: string, needs?: AuthNeed[]) => {
     setActiveProfile(profile);
 
-    // If Student Portal is not connected yet, trigger onboarding modal
-    if (!profile?.has_sp_connected) {
+    if (Array.isArray(needs)) {
+      // Backend-driven: only prompt for what `needs` lists.
+      if (needs.includes('academia_link')) {
+        setPortalStep('academia');
+        setShowPortalModal(true);
+        return;
+      }
+      // The Student Portal password prompt exists only while the backend still allows it.
+      // Otherwise the SP link comes from the browser extension, so go on to the dashboard.
+      if (authMethods.spPassword && (needs.includes('sp_link') || needs.includes('sp_reconnect'))) {
+        setPortalStep('sp');
+        setShowPortalModal(true);
+        return;
+      }
+      router.push('/dashboard');
+      return;
+    }
+
+    // Older backend without `needs`. has_academia_access may now be null (batch unknown), so
+    // require a strict `true` and never default it.
+    if (authMethods.spPassword && !profile?.has_sp_connected) {
       setPortalStep('sp');
       setShowPortalModal(true);
-    } else if (profile?.has_academia_access && !profile?.has_academia_connected) {
+    } else if (profile?.has_academia_access === true && !profile?.has_academia_connected) {
       setPortalStep('academia');
       setShowPortalModal(true);
     } else {
@@ -592,6 +628,13 @@ export default function LoginPage() {
 
       const data = await res.json();
       if (!res.ok) {
+        if (isSpPasswordRetired(res, data)) {
+          // Retired mid-session: close the prompt and continue; the extension supplies the SP link.
+          setShowPortalModal(false);
+          setError(SP_RETIRED_MESSAGE);
+          router.push('/dashboard');
+          return;
+        }
         if (data.isInvalidCredentials || (data.error && data.error.toLowerCase().includes('user id or password entered is invalid'))) {
           throw new Error('Invalid login credentials: The user ID or password entered is invalid. Please check and re-enter your password.');
         } else if (data.isAccountLocked || (data.error && data.error.toLowerCase().includes('locked'))) {
@@ -742,20 +785,6 @@ export default function LoginPage() {
                 <button
                   type="button"
                   className={`px-2.5 py-1 rounded transition-colors ${
-                    loginMethod === 'sp'
-                      ? 'bg-accent/20 text-accent font-semibold'
-                      : 'text-muted hover:text-text'
-                  }`}
-                  onClick={() => {
-                    setLoginMethod('sp');
-                    setError('');
-                  }}
-                >
-                  Student Portal
-                </button>
-                <button
-                  type="button"
-                  className={`px-2.5 py-1 rounded transition-colors ${
                     loginMethod === 'otp'
                       ? 'bg-accent/20 text-accent font-semibold'
                       : 'text-muted hover:text-text'
@@ -767,6 +796,23 @@ export default function LoginPage() {
                 >
                   Email OTP
                 </button>
+                {/* Student Portal password login: hidden unless the backend re-enables it */}
+                {authMethods.spPassword && (
+                  <button
+                    type="button"
+                    className={`px-2.5 py-1 rounded transition-colors ${
+                      loginMethod === 'sp'
+                        ? 'bg-accent/20 text-accent font-semibold'
+                        : 'text-muted hover:text-text'
+                    }`}
+                    onClick={() => {
+                      setLoginMethod('sp');
+                      setError('');
+                    }}
+                  >
+                    Student Portal
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`px-2.5 py-1 rounded transition-colors ${
@@ -784,8 +830,8 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* 1-STEP STUDENT PORTAL LOGIN (DEFAULT) */}
-            {loginMethod === 'sp' && (
+            {/* 1-STEP STUDENT PORTAL LOGIN (only while the backend still allows SP password login) */}
+            {authMethods.spPassword && loginMethod === 'sp' && (
               <form onSubmit={handleSpLogin} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">

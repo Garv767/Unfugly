@@ -132,3 +132,40 @@ removed from the browser afterwards.
 **Not verified:** a real Chromium install flow (the prompt event was simulated), the iOS instructions on
 a real device, and behaviour on Vercel (`?dpl=` skew-protection paths were handled but not exercised).
 **Possible follow-up:** an "Install app" entry in the menus so a dismissed banner can be reopened.
+
+## Prompt 6 — Hide Student Portal password login (request from the backend session)
+**Source:** cross-session message from the backend session (unfugly-backend, backend commit a5c26b5), relaying
+Garv's instruction: SRM's Student Portal is Google-only now, so remove SP password login from the UI, but keep
+the code behind a flag because SRM may revert. This is a UI gating change; it does not touch any anti-bot code.
+
+**Changes (webapp)**
+- `webapp/src/utils/authMethods.ts` (new): `fetchAuthMethods()` / `useAuthMethods()` read the public
+  `GET /api/v2/auth/methods` (cached 10 min in sessionStorage). Safe default if the call fails or the backend
+  is older: `spPassword: false`. Also `isSpPasswordRetired(res, data)` for HTTP 410 / `SP_PASSWORD_RETIRED`.
+- `login/page.tsx`: Email OTP is now the default method. The "Student Portal" tab, its form and the
+  "Connect Student Portal password" onboarding step only render when `methods.spPassword` is true. A 410 from
+  `login-sp` switches the form to OTP with a plain explanation (not a generic error); a 410 from `connect-sp`
+  closes the prompt and continues to the dashboard.
+- Post-login routing now uses the backend's `needs` array (from `/login`, `/verify-otp`, `/auth/me`): only
+  `academia_link` opens the Academia password step; `sp_link`/`sp_reconnect` open the SP password step only if
+  the flag is on, otherwise the student goes on to the dashboard (the extension supplies the SP link).
+  `has_academia_access` is typed `boolean | null` and checked with `=== true` (never defaulted to true) in the
+  fallback for backends that do not send `needs`.
+- `dashboard/page.tsx`: the red "Re-enter Password" banner and modal only show when the flag is on. Otherwise an
+  amber banner says the portal session expired and links to the extension; a 410 from `connect-sp` closes the
+  modal.
+- Left alone on purpose: `profile/page.tsx` (its truthy check on `hasAcademiaAccess` already treats null as
+  false), the backend routes and anything related to portal bot protection.
+
+**Verification:** `tsc --noEmit` and `next build` pass. Browser-tested against a throwaway mock backend that
+returns the new contract (script kept in the scratchpad, not committed): flag off shows only Email OTP and
+Separate Pass with OTP selected; flag on shows the Student Portal tab again; a 410 from `login-sp` lands on
+the OTP form with the message; `needs: [academia_link]` opens only the Academia step; batch unknown
+(`has_academia_access: null`, `needs: [sp_link]`) goes straight to the dashboard with no prompts.
+
+**Not done / needs another session:**
+- The extension popup (separate repo, not in this worktree) may have its own SP password UI and should use
+  `/auth/methods` and `probe-academia` the same way.
+- Not run against the real backend or Supabase; the contract was taken from the backend's notes.
+- The `gender` and `batch` needs are not prompted for in the webapp yet.
+- Backend change #5 (`probe-academia`, live cookie verification) concerns the extension only.
