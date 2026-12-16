@@ -5,8 +5,8 @@ can track the changes. Newest entries at the bottom. Branch: `feature/v3-archite
 
 ## Ground rules followed
 - Never open PRs (branches only). Never push to `main`/`master`.
-- No "Claude"/"Anthropic"/AI/tool name anywhere in git history: commit messages,
-  trailers, branch/tag names, or authored content. (Also recorded in D:\Cooking\CLAUDE.md.)
+- No AI assistant, model or tool names anywhere in git history: commit messages,
+  trailers, branch/tag names, or authored content. (Also recorded in the workspace rules file.)
 - Do NOT touch the portal's bot-protection code (captcha solver, telemetry/fingerprint
   spoofing, anti-bot form tokens, proxy/edge relays). Webapp UX only.
 - New UI must be responsive across all screen sizes.
@@ -44,14 +44,14 @@ session's branch, not yet on backend `main`. Webapp is local-first so it works a
 ## Prompt 3 — Git hygiene, branch move, tooling, and timetable edit modal (in progress)
 - Removed an AI-attribution trailer from the OD/ML commit (amended) per the no-AI-in-history rule.
 - **Branch migration:** moved the commit onto `feature/v3-architecture` (fast-forward),
-  pushed it, and deleted the `claude/v3-work-c6485b` branch locally and on origin. All
+  pushed it, and deleted the temporary auto-named work branch locally and on origin. All
   further work happens on `feature/v3-architecture`.
 - Node.js is now installed (`v26.15.0` / npm `11.21.3`); running `npm install` to enable
   real typecheck/build verification. Opened a fresh node-ready terminal tab (the pre-existing
   user terminal keeps a stale PATH and must be restarted by the user).
 - Started this `SESSION_LOG.md`.
 - Audited the whole `feature/v3-architecture` history (all commits ahead of `main`):
-  **clean** — no "claude"/"anthropic"/co-authored/generated-with mentions remain.
+  **clean** — no assistant-attribution mentions remain.
 - **Timetable edit modal — done:** `webapp/src/components/TimetableView.tsx` now opens a
   responsive in-app modal instead of `window.prompt`. Refactored the slot-edit handlers
   into `persistEdits` / `clearEdit` / `saveSlotEdit`; `handleSlotClick` opens the modal
@@ -234,3 +234,44 @@ still one file each; splitting them means extracting shared state into hooks, a 
 was not clicked (no timetable data without a backend), only confirmed to compile and to no longer load up front. A device
 that first visits on desktop and then goes offline at phone width will not have the bottom-nav chunk cached. Service worker
 registration fails in the test browser on ad-hoc ports (unrelated to this change; it works on the launch-config server).
+
+## Prompt 9 — Security and quality review of this session's code
+**Goal:** check everything written in Prompts 1-8 (commits 51eac79..c5c17cd) for vulnerabilities and quality. Review
+only; no application code was changed in this prompt.
+
+**How:** read the session diff (35 files, about 2,170 added lines), ran ESLint on the touched files and attributed each
+finding to changed vs untouched lines, ran `npm audit --omit=dev`, scanned for raw-HTML sinks and storage wipes, read the
+backend merge logic for the overrides route, and re-tested two things in a production build (themed glow shadows,
+in-app navigation while offline).
+
+**Security findings**
+- No injection or XSS path found in the new code: all user text is rendered by React, the only raw-HTML sink is the
+  constant theme init script, the service worker caches only same-origin static files and validates the URLs it is asked
+  to cache, and the Student Portal gating fails closed (the server enforces it).
+- Not from this session, but the biggest risk: `npm audit` reports 7 advisories in production dependencies (1 critical,
+  4 high, 2 moderate). The critical one is the pinned `next` 16.1.6; the fix is 16.5.2. Dependencies were not changed in
+  this session. Exploitability for this app was not assessed.
+- Not from this session: the site sends no security headers (no CSP, no frame protection, no nosniff), and the login
+  page stores a `?token=` value from the URL before validating it.
+- Low, from this session: the report modal and OD/ML sync cap input sizes only in the browser; the backend accepts and
+  stores whatever is posted (up to its 5 MB body limit).
+
+**Quality findings (from this session)**
+1. OD/ML entries are lost on logout. Every logout path calls `localStorage.clear()`, which wipes the durable
+   `unfugly_odml_<netId>` key, and the server copy is written but never read back (the fallback reads a local field that
+   nothing populates). Same on a second device.
+2. The same wipe resets the accent theme and the install-banner dismissal on every logout.
+3. With the new auth contract, a student whose Student Portal link is missing or expired gets no prompt: login goes
+   straight to the dashboard and the dashboard banner only reacts to the old scrape flags, not to `needs`.
+4. ESLint: 24 errors on lines added this session (19 `any`, 4 setState-in-effect, 1 `<img>`), next to 203 on untouched
+   lines of the same files. Lint is not enforced and had not been run before this prompt; an earlier note that the build
+   runs ESLint was wrong for this Next version.
+5. Smaller: the URL-token login path reads the auth-method flag before it loads (fails safe); the new modals do not trap
+   focus; the service worker has no kill switch; the "installed" flag never resets after an uninstall; OD/ML sync is
+   last-write-wins across devices; the navigation now appears only after JavaScript loads.
+6. Rule compliance: this log named the assistant in four lines. Reworded in this commit; the earlier commits on the
+   branch still contain the old wording.
+
+**Verified in this review:** themed glow shadows resolve correctly for each theme; clicking a sidebar link while offline
+loads the cached page (through a full page load); the backend merges overrides, so the OD/ML write does not clobber CGPA
+or timetable edits.
