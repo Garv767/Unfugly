@@ -301,13 +301,13 @@ export default function MobileTutorial() {
       {/* Spotlight Cutout Ring */}
       {targetRect && (
         <div
-          className="fixed z-[81] pointer-events-none rounded-2xl border-2 border-[#1E88E5] transition-all duration-300 ease-out"
+          className="fixed z-[81] pointer-events-none rounded-2xl border-2 border-brand transition-all duration-300 ease-out"
           style={{
             top: targetRect.top,
             left: targetRect.left,
             width: targetRect.width,
             height: targetRect.height,
-            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.78), 0 0 28px rgba(30, 136, 229, 0.45)',
+            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.78), 0 0 28px color-mix(in srgb, var(--ac) 45%, transparent)',
           }}
         >
           {currentStep.showSwipeHand && (
@@ -318,7 +318,7 @@ export default function MobileTutorial() {
                   height="32"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#64B5F6"
+                  className="stroke-brand-light"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -345,7 +345,7 @@ export default function MobileTutorial() {
       >
         <div className="flex items-center justify-between mb-2.5">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#1E88E5]/15 text-[#64B5F6] border border-[#1E88E5]/30">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand/15 text-brand-light border border-brand/30">
               <Sparkles className="w-3 h-3" />
               Feature Tour
             </span>
@@ -392,7 +392,7 @@ export default function MobileTutorial() {
             <button
               type="button"
               onClick={() => finishTutorial('completed')}
-              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#1976D2] text-xs font-bold text-white shadow-[0_4px_16px_rgba(30,136,229,0.4)] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-brand hover:bg-brand-dark text-xs font-bold text-white shadow-[0_4px_16px_color-mix(in_srgb,var(--ac)_40%,transparent)] transition-all cursor-pointer"
             >
               Done
             </button>
@@ -400,7 +400,7 @@ export default function MobileTutorial() {
             <button
               type="button"
               onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
-              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-[#1E88E5] hover:bg-[#1976D2] text-xs font-bold text-white shadow-[0_4px_16px_rgba(30,136,229,0.4)] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-brand hover:bg-brand-dark text-xs font-bold text-white shadow-[0_4px_16px_color-mix(in_srgb,var(--ac)_40%,transparent)] transition-all cursor-pointer"
             >
               Next
               <ChevronRight className="w-3.5 h-3.5" />

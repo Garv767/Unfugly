@@ -140,7 +140,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
           <div className="bg-[#1a1a1a]/95 border border-[#333] shadow-2xl rounded-2xl w-[600px] max-w-[95vw] max-h-[85vh] flex flex-col overflow-hidden transform transition-all" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center p-5 border-b border-[#333] bg-[#222]">
               <h3 className="font-bold text-xl text-white flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64b5f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-3 stroke-brand-light">
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
                 Attendance Predictor
@@ -155,11 +155,11 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                 <div className="grid grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs font-bold uppercase text-gray-400 mb-2 tracking-wider">Leave Start</label>
-                    <input type="date" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-[#64b5f6] rounded-lg px-4 py-2.5 text-sm text-white outline-none transition-colors" />
+                    <input type="date" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-4 py-2.5 text-sm text-white outline-none transition-colors" />
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase text-gray-400 mb-2 tracking-wider">Leave End</label>
-                    <input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-[#64b5f6] rounded-lg px-4 py-2.5 text-sm text-white outline-none transition-colors" />
+                    <input type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-4 py-2.5 text-sm text-white outline-none transition-colors" />
                   </div>
                 </div>
               </div>
@@ -175,7 +175,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
                   <div className="col-span-2 sm:col-span-1">
                     <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Date</label>
-                    <input type="date" value={formDate} onChange={(e) => setFormDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-[#64b5f6] rounded-lg px-3 py-2 text-sm text-white outline-none" />
+                    <input type="date" value={formDate} onChange={(e) => setFormDate(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-3 py-2 text-sm text-white outline-none" />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Type</label>
@@ -185,7 +185,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                           key={cat}
                           type="button"
                           onClick={() => setFormCategory(cat)}
-                          className={`flex-1 py-2 text-xs font-bold transition-colors ${formCategory === cat ? 'bg-[#1e88e5] text-white' : 'bg-[#1e1e1e] text-gray-400 hover:text-white'}`}
+                          className={`flex-1 py-2 text-xs font-bold transition-colors ${formCategory === cat ? 'bg-brand text-white' : 'bg-[#1e1e1e] text-gray-400 hover:text-white'}`}
                         >
                           {cat}
                         </button>
@@ -200,7 +200,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                       </button>
                     ) : (
                       <div className="flex items-center gap-1">
-                        <input type="number" min={1} max={12} value={formHours} onChange={(e) => setFormHours(e.target.value)} className="w-14 bg-[#1e1e1e] border border-[#555] focus:border-[#64b5f6] rounded-lg px-2 py-2 text-sm text-white outline-none" />
+                        <input type="number" min={1} max={12} value={formHours} onChange={(e) => setFormHours(e.target.value)} className="w-14 bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-2 py-2 text-sm text-white outline-none" />
                         <button type="button" onClick={() => setFormAllDay(true)} className="text-[10px] text-gray-400 hover:text-white underline">all</button>
                       </div>
                     )}
@@ -208,9 +208,9 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                   <div className="col-span-2 sm:col-span-4 flex gap-3 items-end">
                     <div className="flex-1">
                       <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Reason (optional)</label>
-                      <input type="text" value={formReason} maxLength={80} placeholder="e.g. Hackathon, fever" onChange={(e) => setFormReason(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-[#64b5f6] rounded-lg px-3 py-2 text-sm text-white outline-none" />
+                      <input type="text" value={formReason} maxLength={80} placeholder="e.g. Hackathon, fever" onChange={(e) => setFormReason(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-3 py-2 text-sm text-white outline-none" />
                     </div>
-                    <button type="button" onClick={addEntry} className="shrink-0 bg-[#333] hover:bg-[#1e88e5] text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors">
+                    <button type="button" onClick={addEntry} className="shrink-0 bg-[#333] hover:bg-brand text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors">
                       + Add
                     </button>
                   </div>
@@ -221,7 +221,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                     {odml.map((e) => (
                       <li key={e.id} className="flex items-center justify-between bg-[#1e1e1e] border border-[#333] rounded-lg px-3 py-2 text-sm">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${e.category === 'OD' ? 'bg-[#64b5f6]/15 text-[#64b5f6]' : 'bg-[#f5b041]/15 text-[#f5b041]'}`}>{e.category}</span>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${e.category === 'OD' ? 'bg-brand-light/15 text-brand-light' : 'bg-[#f5b041]/15 text-[#f5b041]'}`}>{e.category}</span>
                           <span className="text-white font-medium">{dateLabel(e.date)}</span>
                           <span className="text-[11px] text-gray-500 truncate">
                             {e.allDay ? 'Full day' : `${e.excludedHours ?? 1} hr`}
@@ -235,7 +235,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                 )}
               </div>
 
-              <button onClick={handlePredict} disabled={loading} className={`w-full font-bold py-3.5 rounded-xl transition-all shadow-lg ${loading ? 'bg-[#333] text-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-[#1e88e5] to-[#1565c0] text-white hover:from-[#1976d2] hover:to-[#0d47a1] hover:scale-[1.01]'}`}>
+              <button onClick={handlePredict} disabled={loading} className={`w-full font-bold py-3.5 rounded-xl transition-all shadow-lg ${loading ? 'bg-[#333] text-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-brand to-brand-dark text-white hover:from-brand-dark hover:to-[#0d47a1] hover:scale-[1.01]'}`}>
                 {loading ? 'Initializing Calendar...' : 'Simulate Attendance'}
               </button>
 
@@ -248,7 +248,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                   {predictions.map((p, i) => (
                     <div key={i} className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#222] p-4 rounded-xl border border-[#333] hover:border-[#444] transition-colors gap-4">
                       <div className="flex-1">
-                        <div className="text-xs font-mono text-[#64b5f6] mb-1 px-2 py-0.5 bg-[#64b5f6]/10 inline-block rounded">{p.courseCode}</div>
+                        <div className="text-xs font-mono text-brand-light mb-1 px-2 py-0.5 bg-brand-light/10 inline-block rounded">{p.courseCode}</div>
                         <div className="font-bold text-sm text-white truncate max-w-[280px]" title={p.courseTitle}>{p.courseTitle}</div>
 
                         <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -259,7 +259,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                           )}
                           <span className="text-[11px] text-gray-500">Misses: {p.classesSkipped}</span>
                           {p.odCreditHours > 0 && (
-                            <span className="text-[11px] text-[#64b5f6]">OD/ML credit: +{p.odCreditHours} hr</span>
+                            <span className="text-[11px] text-brand-light">OD/ML credit: +{p.odCreditHours} hr</span>
                           )}
                         </div>
                       </div>

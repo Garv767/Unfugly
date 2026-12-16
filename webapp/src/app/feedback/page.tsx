@@ -150,7 +150,7 @@ export default function FeedbackPage() {
           onClick={() => onChange(r)}
           className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
             value === r
-              ? 'bg-[#1E88E5] border-[#1E88E5] text-white shadow-[0_2px_10px_rgba(30,136,229,0.35)]'
+              ? 'bg-brand border-brand text-white shadow-[0_2px_10px_color-mix(in_srgb,var(--ac)_35%,transparent)]'
               : 'bg-transparent border-[#333] text-gray-400 hover:border-[#555] hover:text-white'
           }`}
         >
@@ -166,7 +166,7 @@ export default function FeedbackPage() {
       <div
         onClick={onChange}
         className={`w-11 h-6 rounded-full transition-colors duration-200 relative flex-shrink-0 cursor-pointer ${
-          checked ? 'bg-[#1E88E5]' : 'bg-[#333]'
+          checked ? 'bg-brand' : 'bg-[#333]'
         }`}
       >
         <span
@@ -192,7 +192,7 @@ export default function FeedbackPage() {
           </button>
           <div>
             <h1 className="text-xl lg:text-2xl font-bold text-white flex items-center gap-2">
-              <Rocket size={22} className="text-[#1E88E5]" />
+              <Rocket size={22} className="text-brand" />
               Feedback Fastrack
             </h1>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -202,7 +202,7 @@ export default function FeedbackPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-[#64B5F6] bg-[#1E88E5]/15 border border-[#1E88E5]/30 px-3 py-1 rounded-full font-bold">
+          <span className="text-xs text-brand-light bg-brand/15 border border-brand/30 px-3 py-1 rounded-full font-bold">
             {totalCount} Total Submissions
           </span>
         </div>
@@ -273,7 +273,7 @@ export default function FeedbackPage() {
             : 'bg-[#1e1e1e] border-[#333]'
         }`}>
           <div className="flex items-center gap-2 mb-2">
-            <CheckCircle2 size={20} className={summary.dryRun ? 'text-emerald-400' : 'text-[#64B5F6]'} />
+            <CheckCircle2 size={20} className={summary.dryRun ? 'text-emerald-400' : 'text-brand-light'} />
             <h3 className="text-white font-bold text-base">
               {summary.dryRun ? 'Dry Run Test Passed Successfully!' : 'Live Submission Complete!'}
             </h3>
@@ -285,7 +285,7 @@ export default function FeedbackPage() {
             <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full">
               {summary.success} Courses Verified
             </span>
-            <span className="bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30 px-3 py-1 rounded-full">
+            <span className="bg-brand/20 text-brand-light border border-brand/30 px-3 py-1 rounded-full">
               14 Feedback Fields Mapped
             </span>
           </div>
@@ -320,8 +320,8 @@ export default function FeedbackPage() {
       {!formsLoaded ? (
         /* Load Screen */
         <div className="flex flex-col items-center justify-center text-center py-12 px-4 bg-[#1e1e1e] border border-[#333] rounded-3xl shadow-xl">
-          <div className="w-16 h-16 rounded-2xl bg-[#1E88E5]/15 border border-[#1E88E5]/30 flex items-center justify-center mb-5">
-            <Rocket size={32} className="text-[#1E88E5]" />
+          <div className="w-16 h-16 rounded-2xl bg-brand/15 border border-brand/30 flex items-center justify-center mb-5">
+            <Rocket size={32} className="text-brand" />
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Review & Submit Feedback</h2>
           <p className="text-gray-400 text-sm leading-relaxed mb-6 max-w-md">
@@ -330,7 +330,7 @@ export default function FeedbackPage() {
           <button
             onClick={loadForms}
             disabled={extracting}
-            className="py-3 px-6 rounded-xl font-bold text-white text-sm flex items-center justify-center gap-2 transition-all cursor-pointer bg-[#1E88E5] hover:bg-[#1976D2] shadow-lg active:scale-[0.98]"
+            className="py-3 px-6 rounded-xl font-bold text-white text-sm flex items-center justify-center gap-2 transition-all cursor-pointer bg-brand hover:bg-brand-dark shadow-lg active:scale-[0.98]"
           >
             {extracting ? (
               <>
@@ -399,7 +399,7 @@ export default function FeedbackPage() {
                     setSameRatingForAll(false);
                     setSameCommentForAll(false);
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#252525] hover:bg-[#333] text-[#64B5F6] border border-[#1E88E5]/30 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#252525] hover:bg-[#333] text-brand-light border border-brand/30 transition-colors cursor-pointer"
                 >
                   Custom Per Subject
                 </button>
@@ -428,7 +428,7 @@ export default function FeedbackPage() {
                   rows={2}
                   value={globalComment}
                   onChange={e => setGlobalComment(e.target.value)}
-                  className="w-full bg-[#252525] border border-[#3a3a3a] rounded-xl p-3 text-sm text-white focus:outline-none focus:border-[#1E88E5] resize-none"
+                  className="w-full bg-[#252525] border border-[#3a3a3a] rounded-xl p-3 text-sm text-white focus:outline-none focus:border-brand resize-none"
                   placeholder="Comment for all courses..."
                 />
               )}
@@ -487,7 +487,7 @@ export default function FeedbackPage() {
                         ...prev,
                         [course.rowIndex]: { ...prev[course.rowIndex], comment: e.target.value }
                       }))}
-                      className="mt-3 w-full bg-[#252525] border border-[#3a3a3a] rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-[#1E88E5] resize-none"
+                      className="mt-3 w-full bg-[#252525] border border-[#3a3a3a] rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-brand resize-none"
                       placeholder="Comment for this course..."
                     />
                   )}
@@ -506,7 +506,7 @@ export default function FeedbackPage() {
                   ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
                   : dryRun
                     ? 'bg-emerald-600 hover:bg-emerald-500 shadow-[0_0_25px_rgba(16,185,129,0.3)]'
-                    : 'bg-[#1E88E5] hover:bg-[#1976D2] shadow-[0_0_25px_rgba(30,136,229,0.3)]'
+                    : 'bg-brand hover:bg-brand-dark shadow-[0_0_25px_color-mix(in_srgb,var(--ac)_30%,transparent)]'
               }`}
             >
               {loading ? (

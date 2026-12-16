@@ -526,7 +526,7 @@ export default function Dashboard() {
             </svg>
             <p className="text-[#e57373] font-bold text-lg mb-2">Something went wrong</p>
             <p className="text-gray-400 text-sm mb-6">{error}</p>
-            <button onClick={handleLogout} className="px-6 py-2 bg-[#1E88E5] text-white rounded-lg font-bold hover:bg-[#1565C0] transition">
+            <button onClick={handleLogout} className="px-6 py-2 bg-brand text-white rounded-lg font-bold hover:bg-brand-dark transition">
               Logout & Back to Login
             </button>
           </div>

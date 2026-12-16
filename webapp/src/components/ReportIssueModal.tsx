@@ -129,8 +129,8 @@ export default function ReportIssueModal() {
       >
         <div className="flex items-start justify-between gap-3 p-5 pb-3 shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-[#1E88E5]/15 flex items-center justify-center shrink-0">
-              <Bug className="w-4 h-4 text-[#64B5F6]" strokeWidth={1.8} />
+            <span className="w-8 h-8 rounded-lg bg-brand/15 flex items-center justify-center shrink-0">
+              <Bug className="w-4 h-4 text-brand-light" strokeWidth={1.8} />
             </span>
             <div>
               <h3 className="text-base font-bold text-white leading-tight">Report an issue</h3>
@@ -146,7 +146,7 @@ export default function ReportIssueModal() {
           <div className="p-6 pt-3 flex flex-col items-center text-center gap-3">
             <CheckCircle2 className="w-10 h-10 text-emerald-400" strokeWidth={1.6} />
             <p className="text-sm font-semibold text-white">Thanks, your report was sent.</p>
-            <button onClick={() => setIsOpen(false)} className="w-full sm:w-auto px-6 py-2.5 rounded-lg text-sm font-bold text-white bg-[#1E88E5] hover:bg-[#1976d2] transition-colors">
+            <button onClick={() => setIsOpen(false)} className="w-full sm:w-auto px-6 py-2.5 rounded-lg text-sm font-bold text-white bg-brand hover:bg-brand-dark transition-colors">
               Done
             </button>
           </div>
@@ -161,7 +161,7 @@ export default function ReportIssueModal() {
                     onClick={() => setCategory(c.id)}
                     className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
                       category === c.id
-                        ? 'bg-[#1E88E5]/15 border-[#1E88E5]/50 text-[#64B5F6]'
+                        ? 'bg-brand/15 border-brand/50 text-brand-light'
                         : 'bg-[#111318] border-[#2e2e2e] text-gray-400 hover:text-white'
                     }`}
                   >
@@ -179,7 +179,7 @@ export default function ReportIssueModal() {
                   autoFocus
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe the problem and what you expected to see."
-                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-[#1E88E5] rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors resize-none"
+                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-brand rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors resize-none"
                 />
                 <div className="flex justify-between text-[11px] text-gray-500 mt-1">
                   <span>Page, device and recent errors are attached automatically.</span>
@@ -204,7 +204,7 @@ export default function ReportIssueModal() {
               <button
                 onClick={submit}
                 disabled={status === 'sending' || description.trim().length < 5}
-                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-bold text-white bg-[#1E88E5] hover:bg-[#1976d2] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-bold text-white bg-brand hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {status === 'sending' ? 'Sending...' : 'Send report'}
               </button>

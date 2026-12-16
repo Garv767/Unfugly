@@ -120,7 +120,7 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
                                    href={staffUrl} 
                                    target="_blank" 
                                    rel="noopener noreferrer" 
-                                   className="text-[10px] text-[#64b5f6] hover:text-[#90caf9] hover:underline inline-flex items-center gap-0.5 truncate min-w-0"
+                                   className="text-[10px] text-brand-light hover:text-brand-light/75 hover:underline inline-flex items-center gap-0.5 truncate min-w-0"
                                    title={`Look up ${cleanFaculty} on SRM Staff Finder`}
                                 >
                                    <span className="truncate">{cleanFaculty}</span>

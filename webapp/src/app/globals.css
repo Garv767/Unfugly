@@ -13,6 +13,10 @@
   --color-red: var(--red);
   --color-muted: var(--muted);
   --color-tag-bg: var(--tag-bg);
+  /* Theme accent (user selectable, see utils/theme.ts). brand = fills/borders, light = text on dark, dark = hover. */
+  --color-brand: var(--ac);
+  --color-brand-light: var(--ac-light);
+  --color-brand-dark: var(--ac-dark);
 }
 
 :root {
@@ -28,6 +32,34 @@
   --text: #e2e8f0;
   --muted: #8892a4;
   --tag-bg: #1e2540;
+
+  /* Accent theme: blue (default) */
+  --ac: #1e88e5;
+  --ac-light: #64b5f6;
+  --ac-dark: #1976d2;
+}
+
+/* Accent themes. Base colors keep >= 3:1 contrast with the white text used on filled buttons. */
+html[data-theme='purple'] {
+  --ac: #7c3aed;
+  --ac-light: #a78bfa;
+  --ac-dark: #6d28d9;
+  --accent: #8b5cf6;
+  --accent2: #c084fc;
+}
+html[data-theme='emerald'] {
+  --ac: #059669;
+  --ac-light: #34d399;
+  --ac-dark: #047857;
+  --accent: #10b981;
+  --accent2: #2dd4bf;
+}
+html[data-theme='amber'] {
+  --ac: #d97706;
+  --ac-light: #fbbf24;
+  --ac-dark: #b45309;
+  --accent: #f59e0b;
+  --accent2: #fb923c;
 }
 
 body {

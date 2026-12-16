@@ -361,7 +361,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     const buttons = [
       { id: 'hide', label: 'Hide', themeColor: '#546E7A', title: 'Hide Edits' },
       { id: 'show', label: 'Show', themeColor: '#43A047', title: 'Show/Save Edits' },
-      { id: 'modify', label: 'Modify', themeColor: '#1E88E5', title: 'Edit Mode' }
+      { id: 'modify', label: 'Modify', themeColor: 'var(--ac)', title: 'Edit Mode' }
     ];
 
     return (
@@ -412,7 +412,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                 justifyContent: 'center',
                 alignItems: 'center',
                 minWidth: '65px',
-                boxShadow: active ? `${btn.themeColor}66 0px 4px 12px` : 'none',
+                boxShadow: active ? `color-mix(in srgb, ${btn.themeColor} 40%, transparent) 0px 4px 12px` : 'none',
                 transform: active ? 'scale(1.05)' : 'scale(1)'
               }}
             >
@@ -782,7 +782,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                       return (
                           <div 
                              key={idx} 
-                             className={`bg-[#1e1e1e] border border-[#333] rounded-lg p-3 flex flex-col relative overflow-hidden ${isEditMode ? 'cursor-pointer ring-1 ring-[#1E88E5] hover:bg-[#2a2a2a]' : ''}`}
+                             className={`bg-[#1e1e1e] border border-[#333] rounded-lg p-3 flex flex-col relative overflow-hidden ${isEditMode ? 'cursor-pointer ring-1 ring-brand hover:bg-[#2a2a2a]' : ''}`}
                              style={{ borderLeftColor: displayBg, borderLeftWidth: '4px' }}
                              onClick={() => {
                                  if (isEditMode) {
@@ -818,7 +818,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                                          href={mobileStaffUrl}
                                          target="_blank"
                                          rel="noopener noreferrer"
-                                         className="text-xs text-[#64b5f6] hover:text-[#90caf9] hover:underline flex items-center gap-1 ml-auto"
+                                         className="text-xs text-brand-light hover:text-brand-light/75 hover:underline flex items-center gap-1 ml-auto"
                                          title={`Look up ${mobileFacultyName} on SRM Staff Finder`}
                                          onClick={(e) => e.stopPropagation()}
                                      >
@@ -984,7 +984,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                   onChange={(e) => setEditModal((m) => (m ? { ...m, title: e.target.value } : m))}
                   onKeyDown={(e) => { if (e.key === 'Enter') saveSlotEdit(); if (e.key === 'Escape') setEditModal(null); }}
                   placeholder="e.g. Extra Lab"
-                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-[#1E88E5] rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-brand rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
                 />
               </div>
               <div>
@@ -996,7 +996,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                   onChange={(e) => setEditModal((m) => (m ? { ...m, room: e.target.value } : m))}
                   onKeyDown={(e) => { if (e.key === 'Enter') saveSlotEdit(); if (e.key === 'Escape') setEditModal(null); }}
                   placeholder="e.g. LH819"
-                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-[#1E88E5] rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-brand rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
                 />
               </div>
               <p className="text-[11px] text-gray-500">Leave the name blank and save to revert this slot to its original value.</p>
@@ -1019,7 +1019,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
               </button>
               <button
                 onClick={saveSlotEdit}
-                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-bold text-white bg-[#1E88E5] hover:bg-[#1976d2] transition-colors"
+                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-bold text-white bg-brand hover:bg-brand-dark transition-colors"
               >
                 Save
               </button>

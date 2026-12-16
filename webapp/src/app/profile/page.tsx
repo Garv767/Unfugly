@@ -7,6 +7,7 @@ import BottomNav from '@/components/BottomNav';
 import DesktopSidebar from '@/components/DesktopSidebar';
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
+import ThemePicker from '@/components/ThemePicker';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -217,9 +218,9 @@ export default function ProfilePage() {
                   e.currentTarget.style.display = 'none';
                   (e.currentTarget.nextElementSibling as HTMLElement)?.classList.remove('hidden');
                 }}
-                className="w-28 h-28 rounded-2xl border-4 border-[#1E88E5] object-cover object-top shadow-xl"
+                className="w-28 h-28 rounded-2xl border-4 border-brand object-cover object-top shadow-xl"
               />
-              <div className="hidden w-28 h-28 rounded-2xl border-4 border-[#1E88E5] bg-gradient-to-br from-[#1E88E5]/30 to-[#1E88E5]/10 flex items-center justify-center text-4xl font-bold text-[#1E88E5] shadow-xl select-none">
+              <div className="hidden w-28 h-28 rounded-2xl border-4 border-brand bg-gradient-to-br from-brand/30 to-brand/10 flex items-center justify-center text-4xl font-bold text-brand shadow-xl select-none">
                 {profileData?.name ? profileData.name.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() : (netId.slice(0, 2).toUpperCase() || 'U')}
               </div>
             </div>
@@ -282,17 +283,20 @@ export default function ProfilePage() {
             </div>
           </div>
 
+          {/* Appearance: accent color theme */}
+          <ThemePicker />
+
           {/* Security & Credentials Vault Section */}
           <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#333]">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-[#1E88E5]" />
+                <ShieldCheck className="w-5 h-5 text-brand" />
                 <h3 className="text-base font-bold text-white">Security & Portal Vault</h3>
               </div>
               {!authProfile?.hasSeparatePassword && (
                 <button
                   onClick={() => setShowPassModal(true)}
-                  className="text-xs text-[#1E88E5] hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                  className="text-xs text-brand hover:underline flex items-center gap-1 font-medium cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>Opt for Separate Password</span>
@@ -406,7 +410,7 @@ export default function ProfilePage() {
                 <label className="block text-xs font-semibold text-gray-400 mb-1">New Password</label>
                 <input
                   type="password"
-                  className="w-full bg-[#121212] border border-[#444] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#1E88E5]"
+                  className="w-full bg-[#121212] border border-[#444] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand"
                   placeholder="At least 6 characters"
                   value={newPass}
                   onChange={(e) => setNewPass(e.target.value)}
@@ -416,7 +420,7 @@ export default function ProfilePage() {
               </div>
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#1E88E5] hover:bg-[#1976D2] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                className="w-full py-2.5 bg-brand hover:bg-brand-dark text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 Save Separate Password
               </button>

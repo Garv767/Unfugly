@@ -155,7 +155,7 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                       href={staffUrl} 
                                       target="_blank" 
                                       rel="noopener noreferrer"
-                                      className="text-[#64b5f6] hover:text-[#90caf9] hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                                      className="text-brand-light hover:text-brand-light/75 hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
                                       title={`Look up ${cleanFaculty} on SRM Staff Finder`}
                                    >
                                       {cleanFaculty}
@@ -167,7 +167,7 @@ export default function MarksView({ data, isBgScraping }: { data: any, isBgScrap
                                 <span className="text-gray-400">Type:</span> 
                                 {isInternal 
                                    ? <span className="flex items-center gap-1 text-gray-200"><Lock size={12} className="text-[#FBC02D]" /> {categoryLabel} (Internal)</span> 
-                                   : <span className="flex items-center gap-1 text-gray-200"><FileText size={12} className="text-[#64b5f6]" /> {categoryLabel} ({isFiftyFifty ? '50+50' : '60+40'})</span>
+                                   : <span className="flex items-center gap-1 text-gray-200"><FileText size={12} className="text-brand-light" /> {categoryLabel} ({isFiftyFifty ? '50+50' : '60+40'})</span>
                                 }
                              </div>
                              

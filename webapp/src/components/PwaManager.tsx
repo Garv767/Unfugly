@@ -141,7 +141,7 @@ export default function PwaManager() {
             <p className="text-xs text-gray-400 mt-1">Add it to your home screen for one-tap access and offline viewing.</p>
           ) : (
             <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-              Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-[#64B5F6]" /> Share, then <b className="text-gray-200">Add to Home Screen</b>.
+              Tap <Share className="inline w-3.5 h-3.5 -mt-0.5 text-brand-light" /> Share, then <b className="text-gray-200">Add to Home Screen</b>.
             </p>
           )}
         </div>
@@ -152,7 +152,7 @@ export default function PwaManager() {
           Not now
         </button>
         {deferred && (
-          <button onClick={install} className="flex-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#1E88E5] hover:bg-[#1976d2] transition-colors flex items-center justify-center gap-1.5">
+          <button onClick={install} className="flex-1 px-3 py-2 rounded-lg text-xs font-bold text-white bg-brand hover:bg-brand-dark transition-colors flex items-center justify-center gap-1.5">
             <Download className="w-3.5 h-3.5" />
             Install
           </button>

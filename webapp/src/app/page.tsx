@@ -4,11 +4,11 @@ import PwaStartRedirect from '@/components/PwaStartRedirect';
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden bg-[#0a0a0a] text-white selection:bg-[#1E88E5]/30">
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden bg-[#0a0a0a] text-white selection:bg-brand/30">
       <PwaStartRedirect />
       
       {/* Dynamic Background Elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] bg-[#1E88E5]/20 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '8s' }}></div>
+      <div className="absolute top-[-10%] left-[-10%] w-[40vw] h-[40vw] bg-brand/20 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '8s' }}></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] bg-[#9c27b0]/20 blur-[120px] rounded-full pointer-events-none animate-pulse" style={{ animationDuration: '10s', animationDelay: '2s' }}></div>
       <div className="absolute top-[40%] left-[50%] -translate-x-1/2 w-[60vw] h-[20vw] bg-[#00bcd4]/10 blur-[140px] rounded-full pointer-events-none"></div>
 
@@ -17,7 +17,7 @@ export default function Home() {
         {/* Hero Headline */}
         <h1 className="text-6xl md:text-8xl font-black tracking-tight mb-6 leading-tight">
           Your Academia portal, <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1E88E5] via-[#6c8ef7] to-[#a78bfa] drop-shadow-[0_0_30px_rgba(30,136,229,0.3)]">
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand via-[#6c8ef7] to-[#a78bfa] drop-shadow-[0_0_30px_color-mix(in_srgb,var(--ac)_30%,transparent)]">
             radically simplified.
           </span>
         </h1>
@@ -28,7 +28,7 @@ export default function Home() {
         
         {/* CTA Buttons */}
         <div className="pt-6 pb-16 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-2xl mx-auto">
-          <Link href="/login" className="group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-300 ease-in-out bg-[#1E88E5] rounded-full hover:bg-[#1565C0] hover:scale-105 hover:shadow-[0_0_40px_rgba(30,136,229,0.4)] w-full sm:w-auto">
+          <Link href="/login" className="group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-300 ease-in-out bg-brand rounded-full hover:bg-brand-dark hover:scale-105 hover:shadow-[0_0_40px_color-mix(in_srgb,var(--ac)_40%,transparent)] w-full sm:w-auto">
             <span className="absolute inset-0 rounded-full border border-white/20"></span>
             <span className="text-lg tracking-wide">Enter Dashboard</span>
             <svg className="w-5 h-5 ml-3 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -40,9 +40,9 @@ export default function Home() {
             href="https://extension.unfugly.app" 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-gray-300 transition-all duration-300 ease-in-out bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 rounded-full hover:bg-[#252525] hover:text-white hover:scale-105 hover:border-[#1E88E5]/30 w-full sm:w-auto gap-2"
+            className="group relative inline-flex items-center justify-center px-8 py-4 font-bold text-gray-300 transition-all duration-300 ease-in-out bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 rounded-full hover:bg-[#252525] hover:text-white hover:scale-105 hover:border-brand/30 w-full sm:w-auto gap-2"
           >
-            <svg className="w-5 h-5 text-[#1E88E5] group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <svg className="w-5 h-5 text-brand group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/>
             </svg>
             <span className="text-base tracking-wide">Get Extension</span>
@@ -63,7 +63,7 @@ export default function Home() {
 
         {/* Feature Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left w-full relative z-20">
-          <div className="bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl hover:-translate-y-2 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] hover:border-[#1E88E5]/50 group">
+          <div className="bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl hover:-translate-y-2 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] hover:border-brand/50 group">
             <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center mb-6 border border-blue-500/20 group-hover:scale-110 transition-transform">
               <Zap className="w-6 h-6 text-blue-400" />
             </div>

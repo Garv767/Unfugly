@@ -405,7 +405,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
       {/* Mobile Toggle Button */}
       <div className="lg:hidden flex items-center justify-between p-4 border-b border-[#333] w-full bg-[#181818]">
         <div>
-          <h1 className="m-0 text-[#1E88E5] text-xl font-bold">{selectedMonth}</h1>
+          <h1 className="m-0 text-brand text-xl font-bold">{selectedMonth}</h1>
           <span className="text-[11px] text-gray-400">{formatSemesterLabel(selectedSemester)}</span>
         </div>
         <div className="flex items-center gap-2">
@@ -434,7 +434,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+              className={refreshing ? 'animate-spin text-brand' : ''}
             >
               <polyline points="23 4 23 10 17 10"></polyline>
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -442,7 +442,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
           </button>
           <button
             data-tour="calendar-months-btn"
-            className="bg-[#1E88E5] text-white border-none px-4 py-2 rounded-md font-bold cursor-pointer text-sm"
+            className="bg-brand text-white border-none px-4 py-2 rounded-md font-bold cursor-pointer text-sm"
             onClick={() => setMinimapOpen(!minimapOpen)}
           >
             {minimapOpen ? 'Close' : 'Months'}
@@ -465,14 +465,14 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
               onClick={handlePrevSemester}
               disabled={currentSemesterIndex <= 0}
               title="Previous Semester"
-              className={`bg-transparent border-none flex items-center justify-center p-2 rounded-full transition ${currentSemesterIndex <= 0 ? 'opacity-20 cursor-not-allowed text-gray-500' : 'text-white cursor-pointer hover:bg-[#444] hover:text-[#1E88E5]'}`}
+              className={`bg-transparent border-none flex items-center justify-center p-2 rounded-full transition ${currentSemesterIndex <= 0 ? 'opacity-20 cursor-not-allowed text-gray-500' : 'text-white cursor-pointer hover:bg-[#444] hover:text-brand'}`}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
 
             <button
               onClick={() => setSemesterDropdownOpen(!semesterDropdownOpen)}
-              className="bg-transparent border border-[#555] px-2.5 py-1 rounded-md text-white font-semibold text-xs hover:border-[#1E88E5] transition flex items-center gap-1.5 cursor-pointer"
+              className="bg-transparent border border-[#555] px-2.5 py-1 rounded-md text-white font-semibold text-xs hover:border-brand transition flex items-center gap-1.5 cursor-pointer"
             >
               <span>{formatSemesterLabel(selectedSemester)}</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -482,7 +482,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
               onClick={handleNextSemester}
               disabled={currentSemesterIndex >= semesters.length - 1}
               title="Next Semester"
-              className={`bg-transparent border-none flex items-center justify-center p-2 rounded-full transition ${currentSemesterIndex >= semesters.length - 1 ? 'opacity-20 cursor-not-allowed text-gray-500' : 'text-white cursor-pointer hover:bg-[#444] hover:text-[#1E88E5]'}`}
+              className={`bg-transparent border-none flex items-center justify-center p-2 rounded-full transition ${currentSemesterIndex >= semesters.length - 1 ? 'opacity-20 cursor-not-allowed text-gray-500' : 'text-white cursor-pointer hover:bg-[#444] hover:text-brand'}`}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
@@ -498,7 +498,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                     setSelectedSemester(s);
                     setSemesterDropdownOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition ${selectedSemester === s ? 'bg-[#1E88E5] text-white' : 'text-gray-300 hover:bg-[#333]'}`}
+                  className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition ${selectedSemester === s ? 'bg-brand text-white' : 'text-gray-300 hover:bg-[#333]'}`}
                 >
                   {formatSemesterLabel(s)}
                 </button>
@@ -520,7 +520,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                 key={month}
                 className={`
                   w-full text-left py-3 px-4 border-none text-[1em] transition-all cursor-pointer relative rounded-t-md flex items-center justify-between
-                  ${selectedMonth === month ? 'bg-[#1E88E5] text-white font-bold border-b-2 border-white' : 'bg-transparent text-[#ccc] hover:bg-[#444] border-b-2 border-transparent'}
+                  ${selectedMonth === month ? 'bg-brand text-white font-bold border-b-2 border-white' : 'bg-transparent text-[#ccc] hover:bg-[#444] border-b-2 border-transparent'}
                 `}
                 onClick={() => {
                   setSelectedMonth(month);
@@ -564,7 +564,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
           <>
             <div className="hidden md:flex justify-between items-center mb-5">
               <div className="flex items-center gap-3">
-                <h1 className="m-0 text-[#1E88E5] text-3xl font-bold">{selectedMonth}</h1>
+                <h1 className="m-0 text-brand text-3xl font-bold">{selectedMonth}</h1>
                 <span className="text-xs bg-[#222] border border-[#444] text-gray-300 px-2 py-1 rounded-md font-semibold">
                   {formatSemesterLabel(selectedSemester)}
                 </span>
@@ -602,7 +602,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="2"
-                    className={refreshing ? 'animate-spin text-[#1E88E5]' : ''}
+                    className={refreshing ? 'animate-spin text-brand' : ''}
                   >
                     <polyline points="23 4 23 10 17 10"></polyline>
                     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -653,7 +653,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                       <span className={`text-2xl font-bold ${isToday ? 'text-emerald-400' : (isHoliday ? 'text-[#ef5350]' : 'text-white')}`}>
                         {dateStr}
                       </span>
-                      <span className={`w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-xs font-bold text-white ${isHoliday ? 'bg-[#d32f2f]' : (isToday ? 'bg-emerald-600' : 'bg-[#1E88E5]')}`}>
+                      <span className={`w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-xs font-bold text-white ${isHoliday ? 'bg-[#d32f2f]' : (isToday ? 'bg-emerald-600' : 'bg-brand')}`}>
                         {dayInfo.dayOrder}
                       </span>
                     </div>
@@ -761,7 +761,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                                 : (isHoliday ? 'text-[#ef5350] bg-red-900/20' : 'text-white')
                             }`}>
                               {dateStr}
-                              {hasEvent && !isToday && <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#1E88E5]"></div>}
+                              {hasEvent && !isToday && <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-brand"></div>}
                             </div>
                           </div>
                         );
@@ -835,7 +835,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                       <div className="flex flex-col flex-grow">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <span className={`text-xs font-bold w-fit px-2 py-0.5 rounded-sm ${
-                            isHoliday ? 'bg-[#d32f2f]/20 text-[#ef5350]' : (isToday ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-[#1E88E5]/20 text-[#1E88E5]')
+                            isHoliday ? 'bg-[#d32f2f]/20 text-[#ef5350]' : (isToday ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-brand/20 text-brand')
                           }`}>
                             {dayInfo.dayOrder}
                           </span>
@@ -910,7 +910,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
 
                 <button
                   onClick={handleSubscribeCalendar}
-                  className="w-full mt-1 py-2.5 px-3 bg-[#1E88E5] hover:bg-[#1976D2] text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                  className="w-full mt-1 py-2.5 px-3 bg-brand hover:bg-brand-dark text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /></svg>
                   <span>{copiedFeed ? 'Subscription Link Copied!' : 'Copy WebCal Subscription URL'}</span>

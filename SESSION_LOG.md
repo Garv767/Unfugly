@@ -169,3 +169,34 @@ the OTP form with the message; `needs: [academia_link]` opens only the Academia 
 - Not run against the real backend or Supabase; the contract was taken from the backend's notes.
 - The `gender` and `batch` needs are not prompted for in the webapp yet.
 - Backend change #5 (`probe-academia`, live cookie verification) concerns the extension only.
+
+## Prompt 7 — Theme selector (accent colors)
+**Goal:** the `[ ]` "themes" item: a selector for custom accent colors (blue, purple, emerald, amber) on the dark background.
+
+**Approach:** the accent was hardcoded all over (`#1E88E5`, `#64B5F6`, `#1976D2` in ~150 Tailwind classes plus a few
+inline styles), so a selector alone could not have changed it. I turned it into three CSS variables and rewired the UI to them.
+
+**Changes**
+- `globals.css`: `--ac`, `--ac-light`, `--ac-dark` (default blue) plus `html[data-theme='purple'|'emerald'|'amber']`
+  overrides; they also override the existing `--accent`/`--accent2` used by the login page. `@theme inline` exposes them
+  as `brand`, `brand-light`, `brand-dark` colors (Tailwind v4, so `bg-brand/30` etc. work).
+- Codemod across `src/**/*.tsx`: `bg|text|border|from|to|ring...-[#1E88E5]` -> `-brand`, `[#64B5F6]`/`[#90CAF9]` ->
+  `-brand-light`, `[#1976D2]`/`[#1565C0]` -> `-brand-dark` (151 classes); 8 `rgba(30,136,229,x)` glow shadows ->
+  `color-mix(... var(--ac) ...)`; inline SVG strokes, the tutorial spotlight glow and the timetable Modify button use the
+  variable. The dead `write_timetable.js` was left alone.
+- `utils/theme.ts` (new): theme list, storage (`unfugly_theme` in localStorage, per device), `setTheme`, and the
+  inline script that sets `data-theme` on `<html>` before first paint. Unknown stored values are ignored.
+- `components/ThemePicker.tsx` (new): accessible radio group of 4 swatches (2 columns on phones, 4 from `sm`), shown as an
+  "Appearance" card on the Profile page.
+- `layout.tsx`: inline init script in `<head>`, `suppressHydrationWarning` on `<html>`.
+
+**Verification:** `tsc --noEmit` and `next build` pass. In a production build in the browser: each swatch sets
+`data-theme`, stores the choice and recolors the app (computed colors checked, e.g. emerald `rgb(5,150,105)`, amber
+`rgb(217,119,6)`); an opacity-suffixed class (`bg-brand/15`) resolves with the right alpha; the choice survives a reload;
+a junk stored value falls back to blue; the init script is in the served `<head>`; layout checked at desktop and 375px.
+
+**Not done / notes:** not synced across devices (would need a field on the user's settings row, backend work); only accents
+change, backgrounds stay dark (no light theme); a few non-accent hardcoded colors (greens, reds, the `#2a2a2a` greys) are
+intentionally unchanged; I did not click through every page for visual regressions, only the profile page, shell and
+tutorial/PWA components via their computed styles. The amber and emerald base colors are slightly darker than their usual
+"500" shades to keep white button text readable.

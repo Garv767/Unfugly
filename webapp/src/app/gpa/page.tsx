@@ -514,7 +514,7 @@ export default function GpaPage() {
           <div className="bg-gradient-to-br from-[#1e1e1e] to-[#252525] border border-[#333] rounded-2xl p-6 shadow-xl relative overflow-hidden">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Current Semester SGPA</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30">
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-brand/20 text-brand-light border border-brand/30">
                 {currentCredits} Credits
               </span>
             </div>
@@ -592,7 +592,7 @@ export default function GpaPage() {
                 </div>
                 <div className="px-3 py-1.5 rounded-lg bg-[#252525] border border-[#3a3a3a] text-right">
                   <span className="text-[10px] text-gray-400 block font-semibold uppercase">Total Credits</span>
-                  <span className="text-sm font-bold text-[#64B5F6] font-mono">{computedPastSummary.totCreds}</span>
+                  <span className="text-sm font-bold text-brand-light font-mono">{computedPastSummary.totCreds}</span>
                 </div>
               </div>
             </button>
@@ -618,7 +618,7 @@ export default function GpaPage() {
                           value={sem.credits}
                           onChange={(e) => handleSemesterCreditChange(sem.semester, e.target.value)}
                           placeholder="Credits"
-                          className="w-full bg-[#121212] border border-[#444] rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-[#1E88E5]"
+                          className="w-full bg-[#121212] border border-[#444] rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-brand"
                           title="Tweak credit count if any courses are not accounted in CGPA calculation"
                         />
                       </div>
@@ -640,7 +640,7 @@ export default function GpaPage() {
               onClick={addCourse}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2a2a2a] hover:bg-[#333] border border-[#444] rounded-lg text-xs font-semibold text-white transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-[#1E88E5]" /> Add Subject
+              <Plus className="w-3.5 h-3.5 text-brand" /> Add Subject
             </button>
           </div>
 
@@ -658,12 +658,12 @@ export default function GpaPage() {
               >
                 <div className="flex-1 min-w-0 w-full">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[#64B5F6]">{c.code}</span>
+                    <span className="text-xs font-bold text-brand-light">{c.code}</span>
                     <span className="text-[11px] text-gray-400 px-2 py-0.5 rounded bg-[#1e1e1e] border border-[#444]">
                       {c.credit} {c.credit === 1 ? 'Credit' : 'Credits'}
                     </span>
                     {c.is26Reg && (
-                      <span className="text-[10px] font-bold text-[#64B5F6] px-2 py-0.5 rounded bg-[#1E88E5]/10 border border-[#1E88E5]/30">
+                      <span className="text-[10px] font-bold text-brand-light px-2 py-0.5 rounded bg-brand/10 border border-brand/30">
                         26 Reg
                       </span>
                     )}
@@ -707,7 +707,7 @@ export default function GpaPage() {
                               className={`w-28 bg-[#121212] border rounded-lg px-2 py-1 text-xs text-white font-mono focus:outline-none ${
                                 c.expectedInternalError
                                   ? 'border-red-500 focus:border-red-400'
-                                  : 'border-[#444] focus:border-[#1E88E5]'
+                                  : 'border-[#444] focus:border-brand'
                               }`}
                             />
                             <span className="text-xs text-gray-400 font-mono">/ {remainingInternalMax}</span>
@@ -748,14 +748,14 @@ export default function GpaPage() {
                               className={`w-20 bg-[#121212] border rounded-lg px-2 py-1 text-xs text-white font-mono focus:outline-none ${
                                 c.expectedEndSemError
                                   ? 'border-red-500 focus:border-red-400'
-                                  : 'border-[#444] focus:border-[#1E88E5]'
+                                  : 'border-[#444] focus:border-brand'
                               }`}
                             />
                             <span className="text-xs text-gray-400 font-mono">/ 100</span>
                             {!c.expectedEndSemError &&
                               c.expectedEndSemValue !== null &&
                               c.expectedEndSemValue !== undefined && (
-                                <span className="text-[11px] text-[#64B5F6] font-mono font-semibold">
+                                <span className="text-[11px] text-brand-light font-mono font-semibold">
                                   ({Math.round((c.expectedEndSemValue / 2) * 100) / 100}/50)
                                 </span>
                             )}
@@ -773,7 +773,7 @@ export default function GpaPage() {
                     <select
                       value={c.credit}
                       onChange={(e) => handleCreditChange(c.id, Number(e.target.value))}
-                      className="bg-[#121212] border border-[#444] text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-[#1E88E5]"
+                      className="bg-[#121212] border border-[#444] text-white text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-brand"
                     >
                       {[0, 1, 2, 3, 4, 5].map(cr => (
                         <option key={cr} value={cr}>{cr}</option>

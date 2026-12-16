@@ -330,7 +330,7 @@ export default function ExamsPage() {
                   <span>Next exam: {nextExamInfo.text}</span>
                 </span>
               )}
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#1E88E5]/20 text-[#64B5F6] border border-[#1E88E5]/30">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-brand/20 text-brand-light border border-brand/30">
                 {scheduledExams.length} {scheduledExams.length === 1 ? 'Paper' : 'Papers'} Scheduled
               </span>
             </div>
@@ -364,21 +364,21 @@ export default function ExamsPage() {
                     key={idx}
                     className={`rounded-xl p-5 shadow-lg transition-all duration-200 relative overflow-hidden ${
                       isNextUpcoming
-                        ? 'bg-gradient-to-br from-[#1e2535] to-[#1e1e1e] border-2 border-[#1E88E5] ring-2 ring-[#1E88E5]/30 shadow-[0_0_25px_rgba(30,136,229,0.2)]'
+                        ? 'bg-gradient-to-br from-[#1e2535] to-[#1e1e1e] border-2 border-brand ring-2 ring-brand/30 shadow-[0_0_25px_color-mix(in_srgb,var(--ac)_20%,transparent)]'
                         : 'bg-[#1e1e1e] border border-[#333] hover:border-[#444]'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#2d2d2d] pb-3 mb-3">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-bold text-[#64B5F6] font-mono">{code}</span>
+                          <span className="text-sm font-bold text-brand-light font-mono">{code}</span>
                           {sem && (
                             <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#2a2a2a] text-gray-300 border border-[#3a3a3a]">
                               Sem {sem}
                             </span>
                           )}
                           {isNextUpcoming && (
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#1E88E5] text-white flex items-center gap-1 shadow-sm">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-brand text-white flex items-center gap-1 shadow-sm">
                               <Zap className="w-3 h-3 fill-white" /> Next Exam ({nextExamInfo.text})
                             </span>
                           )}
@@ -408,7 +408,7 @@ export default function ExamsPage() {
                         <div>
                           <span className="text-gray-400 block">Hall No.</span>
                           <span className="font-bold text-white text-sm flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3.5 h-3.5 text-[#1E88E5]" /> {hall}
+                            <MapPin className="w-3.5 h-3.5 text-brand" /> {hall}
                           </span>
                         </div>
                         <div>
@@ -432,7 +432,7 @@ export default function ExamsPage() {
           ) : (
             <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-10 text-center space-y-4 shadow-xl">
               <div className="w-16 h-16 rounded-full bg-[#2a2a2a] border border-[#444] mx-auto flex items-center justify-center text-gray-400">
-                <Sparkles className="w-8 h-8 text-[#1E88E5]" />
+                <Sparkles className="w-8 h-8 text-brand" />
               </div>
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-white">No Upcoming Exams Scheduled</h3>
@@ -443,7 +443,7 @@ export default function ExamsPage() {
               <div className="pt-2">
                 <button
                   onClick={() => router.push('/dashboard')}
-                  className="px-5 py-2.5 bg-[#1E88E5] hover:bg-[#1976D2] text-white font-semibold rounded-xl text-sm transition-colors cursor-pointer"
+                  className="px-5 py-2.5 bg-brand hover:bg-brand-dark text-white font-semibold rounded-xl text-sm transition-colors cursor-pointer"
                 >
                   Back to Dashboard
                 </button>
