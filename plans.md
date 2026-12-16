@@ -41,8 +41,8 @@ Status legend:
   > *Status:* Completed (`[x]`). Date-range attendance simulation modal projecting class absences against upcoming calendar dates and recalculating projected percentage.
 - [ ] optional hr in predict
   > *Status:* Pending (`[ ]`). Allow students to toggle optional/free periods into conducting calculations within the AttendancePredict simulation modal, accounting for optional class periods when projecting future attendance percentages.
-- [ ] od/ml for 2030 (manual OD/ML UI entry)
-  > *Status:* Pending (`[ ]`). Backend route (`/api/v2/sync/override`) supports `manual_od`/`manual_ml`, but the webapp UI does not yet provide an interactive modal/toggle for students to log approved OD/ML into predictions.
+- [x] od/ml for 2030 (manual OD/ML UI entry)
+  > *Status:* Implemented (`[x]`). The Attendance Predictor modal now has an "Approved OD / ML" section where students log OD/ML days (date, OD/ML type, full-day or N excused hours, optional reason). Entries persist locally under the durable `unfugly_odml_<netId>` key and sync best-effort to `POST /api/v2/sync/user-overrides` (`details_json.manualOd`). The predictor (`src/utils/odml.ts`) is now day-order-aware: it builds a per-day-order class-hour matrix from the timetable, counts real missed hours across the chosen leave range, and credits logged OD/ML hours as present (past OD credited up to recorded absences; in-range OD counted present). Replaces the previous flat `skipDays * 0.4` mock. Build/QA verification pending (no Node toolchain in this worktree).
 
 ### Internal Marks
 - [x] component details breakdown

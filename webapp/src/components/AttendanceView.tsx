@@ -36,7 +36,7 @@ export default function AttendanceView({ data, isBgScraping }: { data: any, isBg
     const title = (item?.courseTitle || item?.course_title || '').toString().trim().toLowerCase();
     return code !== 'total' && title !== 'total';
   });
-  const predictComponent = <AttendancePredict attendanceData={filteredAttendanceData} courseData={safeData.courseData} />;
+  const predictComponent = <AttendancePredict attendanceData={filteredAttendanceData} courseData={safeData.courseData} timetable={safeData.timetableJSON} />;
   
 
   return (
