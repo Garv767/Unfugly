@@ -11,8 +11,8 @@ Status legend:
 ## 1. Webapp & Core Features
 
 ### Timetable & Schedule
-- [~] dialog box for editing timetable
-  > *Status:* Partially Implemented (`[~]`). In-place slot editing exists in Modify mode, but currently uses native browser `window.prompt` dialogs. Needs replacement with a polished, in-app modal dialog box (custom title, room, faculty, slot inputs).
+- [x] dialog box for editing timetable
+  > *Status:* Implemented (`[x]`). In-place slot editing in Modify mode now opens a polished, responsive in-app modal (`TimetableView.tsx`) instead of native `window.prompt` dialogs — title + room inputs, Enter-to-save, Esc-to-close, a Remove-override action, and blank-name-to-revert. Renders as a bottom sheet on mobile and a centered dialog on larger screens. Persistence unchanged (`PUT /api/v2/user/slots`). Verified with `tsc --noEmit` and `next build` (both pass).
 - [x] timetable default to current Day Order
   > *Status:* Completed (`[x]`). Auto-resolves current Day Order from cached academic calendar; mobile view defaults directly to the active day index on mount.
 - [x] empty slots rendered in grey

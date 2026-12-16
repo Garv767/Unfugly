@@ -128,6 +128,7 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     staffUrl?: string | null;
     courseCode?: string;
   } | null>(null);
+  const [editModal, setEditModal] = useState<{ slotId: string; title: string; room: string } | null>(null);
 
   useEffect(() => {
      setIsMobile(window.innerWidth < 1024);
@@ -258,17 +259,9 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     }
   };
 
-  const handleSlotClick = (slotId: string, defaultTitle: string, defaultRoom: string) => {
-    const title = window.prompt('Enter course title:', defaultTitle);
-    if (title === null) return; 
-
-    const classroom = window.prompt('Enter classroom (optional):', defaultRoom);
-    if (classroom === null) return;
-
-    const newEdits = { ...editedSlots, [slotId]: { editedTitle: title || slotId, editedClassroom: classroom } };
+  const persistEdits = (newEdits: Record<string, { editedTitle: string; editedClassroom: string }>) => {
     setEditedSlots(newEdits);
     updateCache(newEdits);
-
     authFetch(`${API_URL}/api/v2/user/slots`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -276,18 +269,34 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     }).catch(err => UnfuglyLog.error('SYNC_02', `Failed to save edited slots to backend: ${err.message}`));
   };
 
-  const removeEdit = (e: any, slotId: string) => {
-      e.stopPropagation();
-      const newEdits = { ...editedSlots };
-      delete newEdits[slotId];
-      setEditedSlots(newEdits);
-      updateCache(newEdits);
+  const clearEdit = (slotId: string) => {
+    const newEdits = { ...editedSlots };
+    delete newEdits[slotId];
+    persistEdits(newEdits);
+  };
 
-      authFetch(`${API_URL}/api/v2/user/slots`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ edited_slots_json: newEdits })
-      }).catch(err => UnfuglyLog.error('SYNC_02', `Failed to save edited slots to backend after removal: ${err.message}`));
+  // Opens the in-app edit modal (replaces the legacy window.prompt dialogs).
+  const handleSlotClick = (slotId: string, defaultTitle: string, defaultRoom: string) => {
+    setEditModal({ slotId, title: defaultTitle || '', room: defaultRoom || '' });
+  };
+
+  const saveSlotEdit = () => {
+    if (!editModal) return;
+    const { slotId, title, room } = editModal;
+    const trimmedTitle = title.trim();
+    // Blank name reverts the slot to its original value (matches the edit-mode hint).
+    if (!trimmedTitle) {
+      clearEdit(slotId);
+      setEditModal(null);
+      return;
+    }
+    persistEdits({ ...editedSlots, [slotId]: { editedTitle: trimmedTitle, editedClassroom: room.trim() } });
+    setEditModal(null);
+  };
+
+  const removeEdit = (e: any, slotId: string) => {
+    e.stopPropagation();
+    clearEdit(slotId);
   };
 
   const downloadTimetable = async () => {
@@ -938,6 +947,84 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
                  )}
               </div>
            </div>
+        </div>
+      )}
+
+      {editModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => setEditModal(null)}
+        >
+          <div
+            className="bg-[#1a1d24] border border-white/10 rounded-t-2xl sm:rounded-2xl p-5 w-full sm:max-w-sm shadow-2xl space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-start gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white">Edit slot</h3>
+                <p className="text-xs text-gray-400 mt-0.5">Override the class name and room for this period.</p>
+              </div>
+              <button
+                onClick={() => setEditModal(null)}
+                className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition shrink-0"
+                aria-label="Close"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Class name</label>
+                <input
+                  autoFocus
+                  type="text"
+                  value={editModal.title}
+                  maxLength={60}
+                  onChange={(e) => setEditModal((m) => (m ? { ...m, title: e.target.value } : m))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') saveSlotEdit(); if (e.key === 'Escape') setEditModal(null); }}
+                  placeholder="e.g. Extra Lab"
+                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-[#1E88E5] rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Room <span className="text-gray-500 normal-case font-normal">(optional)</span></label>
+                <input
+                  type="text"
+                  value={editModal.room}
+                  maxLength={40}
+                  onChange={(e) => setEditModal((m) => (m ? { ...m, room: e.target.value } : m))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') saveSlotEdit(); if (e.key === 'Escape') setEditModal(null); }}
+                  placeholder="e.g. LH819"
+                  className="w-full bg-[#111318] border border-[#2e2e2e] focus:border-[#1E88E5] rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                />
+              </div>
+              <p className="text-[11px] text-gray-500">Leave the name blank and save to revert this slot to its original value.</p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
+              {editedSlots[editModal.slotId] && (
+                <button
+                  onClick={() => { clearEdit(editModal.slotId); setEditModal(null); }}
+                  className="w-full sm:w-auto px-3 py-2.5 rounded-lg text-sm font-semibold text-[#ff6b6b] bg-[#ff6b6b]/10 hover:bg-[#ff6b6b]/20 border border-[#ff6b6b]/20 transition-colors"
+                >
+                  Remove
+                </button>
+              )}
+              <button
+                onClick={() => setEditModal(null)}
+                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-semibold text-gray-300 bg-white/5 hover:bg-white/10 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveSlotEdit}
+                className="flex-1 px-3 py-2.5 rounded-lg text-sm font-bold text-white bg-[#1E88E5] hover:bg-[#1976d2] transition-colors"
+              >
+                Save
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
