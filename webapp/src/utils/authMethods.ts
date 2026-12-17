@@ -65,8 +65,9 @@ export function fetchAuthMethods(force = false): Promise<AuthMethods> {
 }
 
 /** True when a failed response means "this password route is retired, switch to OTP". */
-export function isSpPasswordRetired(res: { status: number }, data: any): boolean {
-  return res.status === 410 || data?.code === SP_PASSWORD_RETIRED;
+export function isSpPasswordRetired(res: { status: number }, data: unknown): boolean {
+  const code = data && typeof data === 'object' ? (data as { code?: unknown }).code : undefined;
+  return res.status === 410 || code === SP_PASSWORD_RETIRED;
 }
 
 export function useAuthMethods(): { methods: AuthMethods; loaded: boolean } {
@@ -84,4 +85,35 @@ export function useAuthMethods(): { methods: AuthMethods; loaded: boolean } {
   }, []);
 
   return { methods, loaded };
+}
+
+/** What the backend says the signed-in student still has to do (`needs` on /auth/me). */
+export type AccountNeed = 'batch' | 'sp_link' | 'sp_reconnect' | 'academia_link' | 'gender';
+
+/**
+ * GET /api/v2/auth/me, reduced to its `needs` list. Never throws and never redirects: this
+ * only drives an informational banner, so any failure simply means "nothing to show".
+ */
+export function fetchAccountNeeds(): Promise<AccountNeed[]> {
+  let token: string | null = null;
+  try { token = localStorage.getItem('unfugly_token'); } catch { /* ignore */ }
+  return fetch(`${API_URL}/api/v2/auth/me`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'include',
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => (Array.isArray(data?.needs) ? (data.needs as AccountNeed[]) : []))
+    .catch(() => []);
+}
+
+export function useAccountNeeds(): AccountNeed[] {
+  const [needs, setNeeds] = useState<AccountNeed[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchAccountNeeds().then((n) => { if (alive) setNeeds(n); });
+    return () => { alive = false; };
+  }, []);
+
+  return needs;
 }

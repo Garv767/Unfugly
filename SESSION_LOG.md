@@ -301,3 +301,68 @@ above are in `academia/analytics.js` and `academia/content.js`.
 (`migrations/20261217_user_academic_snapshots.sql`) still has to be applied before pushes persist.
 
 **Contract:** `docs/EXTENSION_CONTRACT.md` in unfugly-backend.
+
+## Prompt 11 — Fix the review findings
+**Goal:** fix what the Prompt 9 review found in this session's code. Dependency upgrades, security headers and the
+URL-token login path were not part of this (they predate the session and are listed under "Not done").
+
+**OD/ML entries no longer lost on logout or missing on a second device**
+- Root cause: logout wiped the only durable copy, and the read-back looked at `overrides.manualOd` while the server
+  bundle actually returns `userOverrides.manualOd`.
+- `webapp/src/utils/odml.ts`: every save is marked pending until the server acknowledges it. New
+  `reconcileOdmlFromServer()` runs when the dashboard receives a fresh `/api/v2/user/data` bundle: it adopts the server
+  list, unless there are local edits the server has not seen, in which case it pushes those again. A bundle that was
+  requested before a local edit cannot overwrite that edit.
+- Entries read from storage or the server are now validated: real `YYYY-MM-DD` dates only, one entry per date, hours
+  clamped to 1-12, reason capped at 80 characters, ids restricted to safe characters, list capped at 366.
+- Fixed while testing: the form's default date used the UTC date, so between midnight and 05:30 IST it showed
+  yesterday. It now uses the device's local date.
+
+**Logout keeps device preferences**
+- New `webapp/src/utils/session.ts` with `clearLocalSession()`, used by all five logout paths (dashboard, login
+  `?logout=true`, profile, sidebar, bottom nav) instead of `localStorage.clear()`. It keeps the accent theme, the
+  install-banner dismissal, and any OD/ML list still waiting to sync (keyed by net id). Everything else, including
+  tokens and cached academic data, is still removed.
+
+**Student Portal prompt on the dashboard**
+- `webapp/src/utils/authMethods.ts`: new `useAccountNeeds()` reads `needs` from `/api/v2/auth/me` (never redirects).
+- `webapp/src/app/dashboard/page.tsx`: while password login is retired, an amber notice now also appears for
+  `sp_link` ("not connected yet") and `sp_reconnect`, pointing to the extension. That softer variant has a "Not now"
+  button (per browser session) and is hidden if the backend says the extension route is unavailable. The existing
+  expired-session notice is unchanged and cannot be dismissed.
+- `webapp/src/app/login/page.tsx`: the post-login check now awaits the auth-method flags instead of reading component
+  state, so the token and magic-link paths that run on mount no longer race the first fetch.
+
+**Lint: 0 errors on every line changed this session** (was 24)
+- Replaced loose types in `odml.ts`, `AttendancePredict.tsx`, `authMethods.ts`.
+- `ThemePicker.tsx` and `PwaManager.tsx` read browser state with `useSyncExternalStore` instead of setting state in
+  effects. `PwaManager` no longer polls every 4 seconds: `setTutorialStatus()` now fires `unfuglyTutorialUpdated`.
+- The install banner icon uses `next/image` with `unoptimized`, so it still resolves from the offline cache.
+- The 203 findings on untouched lines of older files are unchanged; lint is still not enforced in the build.
+
+**Smaller items**
+- New `webapp/src/utils/useModalFocus.ts`: keeps Tab inside a dialog, closes on Escape, returns focus to the opener.
+  Used by the report modal, the timetable slot editor and the attendance predictor (which also gained dialog roles).
+- Service worker kill switch: deploying with `NEXT_PUBLIC_DISABLE_SW=1` unregisters the worker and deletes its caches
+  on each browser's next online visit.
+- The "installed" flag is gone. The banner now relies on the browser's install event, which fires again after an
+  uninstall.
+
+**Checks run**
+- `npx tsc --noEmit`: pass. `npm run build`: pass. ESLint on the files created this session: 0 problems; on files
+  modified this session: 0 problems on changed lines.
+- Scripted test of the sync, validation and logout logic (27 assertions, fake storage and fetch): all pass.
+- Browser, production build against a stand-in backend: notice shows for `sp_link`, fits a 375 px screen, "Not now"
+  survives a reload; an OD entry reaches the server, is gone locally after logout and is restored on the next sign-in;
+  a change made while the server was failing survives logout and syncs on the next sign-in; theme survives logout;
+  Tab stays inside the predictor and report dialogs, Escape closes them and focus returns to the opener.
+- Not checked: the real backend, the timetable slot editor's focus handling in a browser, a real install/uninstall
+  cycle, the kill switch on a deployed build.
+
+**Not done (need a decision or belong elsewhere)**
+- `next` 16.1.6 critical advisory (fix is 16.5.2) and the other dependency advisories.
+- Security headers (CSP, frame protection, nosniff) and the login page storing a `?token=` value before validating it.
+- Backend-side size limits for `manualOd` and issue-report `meta` (other repo).
+- Navigation still renders only after JavaScript loads (a trade-off of the code-splitting change).
+- Earlier commits of this log still contain the old wording that named tooling; removing it needs a history rewrite of
+  a shared branch, which is waiting on the owner's decision.

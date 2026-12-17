@@ -6,6 +6,7 @@ import { openReportIssue } from '@/components/ReportIssueModal';
 import { useEffect, useState } from 'react';
 import { UnfuglyLog } from '../utils/logger';
 import { getCachedUserEntry, getCachedAuthProfile } from '../utils/profileStorage';
+import { clearLocalSession } from '@/utils/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -77,7 +78,7 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
   const handleLogout = async () => {
     try {
       await fetch(`${API_URL}/api/v2/auth/logout`, { method: 'POST', credentials: 'include' });
-      localStorage.clear();
+      clearLocalSession();
       router.push('/login');
     } catch (err: any) {
       UnfuglyLog.error('SYS_02', `Failed to log out: ${err.message}`);

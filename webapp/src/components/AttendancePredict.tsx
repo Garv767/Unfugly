@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/utils/apiClient';
+import { useModalFocus } from '@/utils/useModalFocus';
 import {
   OdmlEntry,
   OdmlCategory,
@@ -11,28 +12,35 @@ import {
   makeOdmlId,
   simulateAttendance,
   CoursePrediction,
+  AttendanceInput,
+  isValidYmd,
+  todayYmd,
+  ODML_HOURS_MAX,
+  ODML_REASON_MAX,
 } from '@/utils/odml';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
 interface AttendancePredictProps {
-  attendanceData: any[];
-  courseData: any;
-  timetable?: any;
+  attendanceData: AttendanceInput[];
+  courseData: unknown;
+  timetable?: unknown;
 }
 
 export default function AttendancePredict({ attendanceData, courseData, timetable }: AttendancePredictProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, isOpen, () => setIsOpen(false));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [predictions, setPredictions] = useState<CoursePrediction[]>([]);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayYmd();
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
 
-  const [calendarData, setCalendarData] = useState<any>(null);
+  const [calendarData, setCalendarData] = useState<unknown>(null);
 
   // Logged OD / ML entries + the add-entry form state.
   const [odml, setOdml] = useState<OdmlEntry[]>([]);
@@ -42,26 +50,20 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
   const [formHours, setFormHours] = useState('1');
   const [formReason, setFormReason] = useState('');
 
-  useEffect(() => {
-    if (isOpen && !calendarData) {
-      setLoading(true);
-      authFetch(`${API_URL}/api/v2/calendar`)
-        .then((res) => res.json())
-        .then((data) => {
-          setCalendarData(data.calendarJson || data.calendar_json || data);
-          setLoading(false);
-        })
-        .catch(() => {
-          setError('Failed to fetch calendar data.');
-          setLoading(false);
-        });
-    }
-  }, [isOpen, calendarData]);
-
-  // Hydrate logged OD/ML from the local cache whenever the modal opens.
-  useEffect(() => {
-    if (isOpen) setOdml(loadOdmlEntries());
-  }, [isOpen]);
+  // Opening the modal reads the logged OD/ML list (it may have been synced since) and, the
+  // first time, loads the academic calendar the predictor needs.
+  const openModal = () => {
+    setOdml(loadOdmlEntries());
+    setIsOpen(true);
+    if (calendarData || loading) return;
+    setError('');
+    setLoading(true);
+    authFetch(`${API_URL}/api/v2/calendar`)
+      .then((res) => res.json())
+      .then((data) => setCalendarData(data.calendarJson || data.calendar_json || data))
+      .catch(() => setError('Failed to fetch calendar data.'))
+      .finally(() => setLoading(false));
+  };
 
   const persist = (next: OdmlEntry[]) => {
     const sorted = [...next].sort((a, b) => a.date.localeCompare(b.date));
@@ -70,17 +72,17 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
   };
 
   const addEntry = () => {
-    if (!formDate) return;
+    if (!isValidYmd(formDate)) return;
     // Replace any existing entry on the same date (one OD/ML record per day).
     const withoutDate = odml.filter((e) => e.date !== formDate);
-    const hours = Math.max(1, parseInt(formHours, 10) || 1);
+    const hours = Math.min(ODML_HOURS_MAX, Math.max(1, parseInt(formHours, 10) || 1));
     const entry: OdmlEntry = {
       id: makeOdmlId(formDate, formCategory),
       date: formDate,
       category: formCategory,
       allDay: formAllDay,
       excludedHours: formAllDay ? undefined : hours,
-      reason: formReason.trim() || undefined,
+      reason: formReason.trim().slice(0, ODML_REASON_MAX) || undefined,
     };
     persist([...withoutDate, entry]);
     setFormReason('');
@@ -128,7 +130,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={openModal}
         data-tour="attendance-predict"
         className="flex items-center text-sm font-semibold bg-[#333] hover:bg-[#444] text-white px-4 py-1.5 rounded-full transition-all ml-4"
       >
@@ -137,7 +139,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
 
       {isOpen && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100]" onClick={() => setIsOpen(false)}>
-          <div className="bg-[#1a1a1a]/95 border border-[#333] shadow-2xl rounded-2xl w-[600px] max-w-[95vw] max-h-[85vh] flex flex-col overflow-hidden transform transition-all" onClick={(e) => e.stopPropagation()}>
+          <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Attendance predictor" className="bg-[#1a1a1a]/95 border border-[#333] shadow-2xl rounded-2xl w-[600px] max-w-[95vw] max-h-[85vh] flex flex-col overflow-hidden transform transition-all outline-none" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center p-5 border-b border-[#333] bg-[#222]">
               <h3 className="font-bold text-xl text-white flex items-center">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-3 stroke-brand-light">
@@ -200,7 +202,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                       </button>
                     ) : (
                       <div className="flex items-center gap-1">
-                        <input type="number" min={1} max={12} value={formHours} onChange={(e) => setFormHours(e.target.value)} className="w-14 bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-2 py-2 text-sm text-white outline-none" />
+                        <input type="number" min={1} max={ODML_HOURS_MAX} value={formHours} onChange={(e) => setFormHours(e.target.value)} className="w-14 bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-2 py-2 text-sm text-white outline-none" />
                         <button type="button" onClick={() => setFormAllDay(true)} className="text-[10px] text-gray-400 hover:text-white underline">all</button>
                       </div>
                     )}
@@ -208,7 +210,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                   <div className="col-span-2 sm:col-span-4 flex gap-3 items-end">
                     <div className="flex-1">
                       <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1.5 tracking-wider">Reason (optional)</label>
-                      <input type="text" value={formReason} maxLength={80} placeholder="e.g. Hackathon, fever" onChange={(e) => setFormReason(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-3 py-2 text-sm text-white outline-none" />
+                      <input type="text" value={formReason} maxLength={ODML_REASON_MAX} placeholder="e.g. Hackathon, fever" onChange={(e) => setFormReason(e.target.value)} className="w-full bg-[#1e1e1e] border border-[#555] focus:border-brand-light rounded-lg px-3 py-2 text-sm text-white outline-none" />
                     </div>
                     <button type="button" onClick={addEntry} className="shrink-0 bg-[#333] hover:bg-brand text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors">
                       + Add

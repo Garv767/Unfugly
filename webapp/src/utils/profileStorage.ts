@@ -61,6 +61,9 @@ export function notifyProfileUpdated(): void {
   }
 }
 
+/** Fired on `window` whenever a tutorial status is saved. */
+export const TUTORIAL_CHANGE_EVENT = 'unfuglyTutorialUpdated';
+
 export type TutorialStatus = 'not_done' | 'completed' | 'skipped';
 export type TutorialSurface = 'webapp' | 'extension_acad' | 'extension_sp';
 
@@ -101,6 +104,7 @@ export function setTutorialStatus(surface: TutorialSurface, status: TutorialStat
       },
     };
     localStorage.setItem(entry.key, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent(TUTORIAL_CHANGE_EVENT));
   } catch {
     // Ignore storage write errors
   }

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { Bug, X, CheckCircle2 } from 'lucide-react';
 import { getCachedUserEntry } from '@/utils/profileStorage';
+import { useModalFocus } from '@/utils/useModalFocus';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 const OPEN_EVENT = 'unfuglyOpenReport';
@@ -59,12 +60,8 @@ export default function ReportIssueModal() {
     return () => window.removeEventListener(OPEN_EVENT, open);
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef, isOpen, () => setIsOpen(false));
 
   const buildMeta = () => ({
     category,
@@ -121,7 +118,9 @@ export default function ReportIssueModal() {
       onClick={() => setIsOpen(false)}
     >
       <div
-        className="bg-[#1a1d24] border border-white/10 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[92dvh] flex flex-col shadow-2xl"
+        className="bg-[#1a1d24] border border-white/10 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[92dvh] flex flex-col shadow-2xl outline-none"
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

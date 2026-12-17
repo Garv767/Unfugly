@@ -8,8 +8,10 @@ import AttendanceView from '@/components/AttendanceView';
 import MarksView from '@/components/MarksView';
 import { CalendarRange, LogOut, Rocket, ShieldCheck, RefreshCw, X, Eye, EyeOff, KeyRound, User, Award, BookOpen } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
-import { useAuthMethods, isSpPasswordRetired } from '@/utils/authMethods';
+import { useAuthMethods, useAccountNeeds, isSpPasswordRetired } from '@/utils/authMethods';
+import { reconcileOdmlFromServer } from '@/utils/odml';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
+import { clearLocalSession } from '@/utils/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -29,6 +31,10 @@ function getISTString() {
 export default function Dashboard() {
   const router = useRouter();
   const { methods: authMethods } = useAuthMethods();
+  const accountNeeds = useAccountNeeds();
+  const [spNoticeDismissed, setSpNoticeDismissed] = useState(() => {
+    try { return typeof window !== 'undefined' && sessionStorage.getItem('unfugly_sp_notice_dismissed') === '1'; } catch { return false; }
+  });
   const [activeTab, setActiveTab] = useState('Timetable');
   const isTabInitialized = useRef(false);
 
@@ -106,6 +112,7 @@ export default function Dashboard() {
     }
 
     // 2. Auth check via cookie — verify and fetch fresh DB cache data
+    const bundleRequestedAt = Date.now();
     authFetch(`${API_URL}/api/v2/user/data`)
     .then(res => {
       if (res.status === 401 || res.status === 403) { 
@@ -128,6 +135,8 @@ export default function Dashboard() {
       // Set data even if profileData is null (for graceful degradation)
       setData(cachedData);
       setLoading(false);
+      // Adopt the server's OD/ML list (or re-push local edits it has not seen yet).
+      reconcileOdmlFromServer(cachedData.netId, cachedData.userOverrides, bundleRequestedAt);
 
       if (cachedData.requiresSpPasswordUpdate) {
         setRequiresPasswordUpdate(true);
@@ -435,15 +444,32 @@ export default function Dashboard() {
     }
   };
 
+  // Student Portal notice shown while password login is retired. An expired session (reported
+  // by the data bundle or a scrape) always shows; the softer "not connected" / "reconnect"
+  // hints from the account's `needs` list can be dismissed for the session.
+  const spNotice: 'link' | 'reconnect' | null = authMethods.spPassword
+    ? null
+    : requiresPasswordUpdate
+    ? 'reconnect'
+    : spNoticeDismissed || !authMethods.extensionSp
+    ? null
+    : accountNeeds.includes('sp_reconnect')
+    ? 'reconnect'
+    : accountNeeds.includes('sp_link')
+    ? 'link'
+    : null;
+
+  const dismissSpNotice = () => {
+    try { sessionStorage.setItem('unfugly_sp_notice_dismissed', '1'); } catch { /* ignore */ }
+    setSpNoticeDismissed(true);
+  };
+
   const handleLogout = async () => {
     try {
       await fetch(`${API_URL}/api/v2/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
     } finally {
       if (typeof window !== 'undefined') {
-        localStorage.removeItem('unfugly_token');
-        localStorage.removeItem('unfugly_refresh_token');
-        localStorage.clear();
-        sessionStorage.clear();
+        clearLocalSession();
       }
       router.push('/login');
     }
@@ -562,20 +588,35 @@ export default function Dashboard() {
                       </div>
                    )}
                    {/* Student Portal password login is retired: no password prompt, point to the extension instead */}
-                   {requiresPasswordUpdate && !authMethods.spPassword && (
+                   {spNotice && (
                       <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs animate-in fade-in">
                         <div className="flex items-center gap-2 text-amber-200">
                           <span className="text-base">⚠️</span>
-                          <span>Your Student Portal session has expired, so showing your last synced data. Reconnect with the Unfugly extension while signed in to the Student Portal.</span>
+                          <span>
+                            {spNotice === 'link'
+                              ? 'Your Student Portal is not connected yet, so some of your data cannot sync. Connect it with the Unfugly extension while signed in to the Student Portal.'
+                              : 'Your Student Portal session has expired, so showing your last synced data. Reconnect with the Unfugly extension while signed in to the Student Portal.'}
+                          </span>
                         </div>
-                        <a
-                          href="https://extension.unfugly.app"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-black font-bold rounded-lg transition-colors shrink-0 text-center"
-                        >
-                          Get Extension
-                        </a>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <a
+                            href="https://extension.unfugly.app"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 sm:flex-none px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-black font-bold rounded-lg transition-colors text-center"
+                          >
+                            Get Extension
+                          </a>
+                          {!requiresPasswordUpdate && (
+                            <button
+                              type="button"
+                              onClick={dismissSpNotice}
+                              className="px-3 py-1.5 text-amber-200 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                            >
+                              Not now
+                            </button>
+                          )}
+                        </div>
                       </div>
                    )}
 

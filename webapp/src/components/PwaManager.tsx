@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Download, Share, X } from 'lucide-react';
-import { getTutorialState } from '@/utils/profileStorage';
+import { getTutorialState, TUTORIAL_CHANGE_EVENT } from '@/utils/profileStorage';
 
 const DISMISS_KEY = 'unfugly_pwa_dismissed_at';
-const INSTALLED_KEY = 'unfugly_pwa_installed';
 const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 const SHOW_DELAY_MS = 6000;
 
@@ -32,12 +32,33 @@ function isIos(): boolean {
 
 function recentlyDismissed(): boolean {
   try {
-    if (localStorage.getItem(INSTALLED_KEY) === '1') return true;
     const at = Number(localStorage.getItem(DISMISS_KEY) || 0);
     return at > 0 && Date.now() - at < DISMISS_COOLDOWN_MS;
   } catch {
     return false;
   }
+}
+
+const subscribeNever = () => () => {};
+const serverFalse = () => false;
+
+/** iOS has no install prompt event, so the banner shows manual steps there instead. */
+function canShowIosHint(): boolean {
+  return isIos() && !isStandalone() && !recentlyDismissed();
+}
+
+// The tutorial status lives in the cached profile; both events mean it may have changed.
+function subscribeTutorial(onChange: () => void): () => void {
+  window.addEventListener(TUTORIAL_CHANGE_EVENT, onChange);
+  window.addEventListener('unfuglyProfileUpdated', onChange);
+  return () => {
+    window.removeEventListener(TUTORIAL_CHANGE_EVENT, onChange);
+    window.removeEventListener('unfuglyProfileUpdated', onChange);
+  };
+}
+
+function tutorialSettled(): boolean {
+  return getTutorialState().webapp !== 'not_done';
 }
 
 /**
@@ -47,13 +68,27 @@ function recentlyDismissed(): boolean {
 export default function PwaManager() {
   const pathname = usePathname();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [iosHint, setIosHint] = useState(false);
+  const iosHint = useSyncExternalStore(subscribeNever, canShowIosHint, serverFalse);
+  const tutorialDone = useSyncExternalStore(subscribeTutorial, tutorialSettled, serverFalse);
   const [ready, setReady] = useState(false);
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   // Service worker: production only, so dev hot-reload never fights a stale cache.
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+
+    // Kill switch: deploy with NEXT_PUBLIC_DISABLE_SW=1 to remove the worker and its caches from
+    // every browser on its next online visit (page loads are network-first, so this code reaches them).
+    if (process.env.NEXT_PUBLIC_DISABLE_SW === '1') {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .then(() => caches.keys())
+        .then((names) => Promise.all(names.filter((n) => n.startsWith('unfugly-')).map((n) => caches.delete(n))))
+        .catch(() => {});
+      return;
+    }
+
     const build = encodeURIComponent(process.env.NEXT_PUBLIC_BUILD_ID || 'dev');
     // Tell the worker which build assets this page loaded, so code-split chunks (sidebar, bottom
     // nav, tutorial) that are not listed in the HTML are available offline too.
@@ -81,21 +116,16 @@ export default function PwaManager() {
     else window.addEventListener('load', register, { once: true });
   }, []);
 
-  // Install eligibility.
+  // Install eligibility. Chromium only fires `beforeinstallprompt` while the app is not
+  // installed, so the event itself is the "can install" signal (it fires again after an uninstall).
   useEffect(() => {
     if (isStandalone() || recentlyDismissed()) return;
-
-    if (isIos()) setIosHint(true);
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferred(e as BeforeInstallPromptEvent);
     };
-    const onInstalled = () => {
-      try { localStorage.setItem(INSTALLED_KEY, '1'); } catch { /* ignore */ }
-      setDeferred(null);
-      setVisible(false);
-    };
+    const onInstalled = () => setDeferred(null);
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
 
@@ -108,21 +138,12 @@ export default function PwaManager() {
   }, []);
 
   // Show only once there is something to offer, never on login, and not while the tutorial is pending.
-  useEffect(() => {
-    const canOffer = Boolean(deferred) || iosHint;
-    if (!ready || !canOffer || pathname === '/login') {
-      setVisible(false);
-      return;
-    }
-    const check = () => setVisible(getTutorialState().webapp !== 'not_done');
-    check();
-    const id = window.setInterval(check, 4000);
-    return () => window.clearInterval(id);
-  }, [ready, deferred, iosHint, pathname]);
+  const visible =
+    ready && !dismissed && (Boolean(deferred) || iosHint) && pathname !== '/login' && tutorialDone;
 
   const dismiss = useCallback(() => {
     try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* ignore */ }
-    setVisible(false);
+    setDismissed(true);
   }, []);
 
   const install = async () => {
@@ -130,12 +151,7 @@ export default function PwaManager() {
     await deferred.prompt();
     const { outcome } = await deferred.userChoice;
     setDeferred(null);
-    if (outcome === 'accepted') {
-      try { localStorage.setItem(INSTALLED_KEY, '1'); } catch { /* ignore */ }
-      setVisible(false);
-    } else {
-      dismiss();
-    }
+    if (outcome !== 'accepted') dismiss();
   };
 
   if (!visible) return null;
@@ -155,7 +171,7 @@ export default function PwaManager() {
       </button>
 
       <div className="flex items-start gap-3 pr-5">
-        <img src="/icon-192.png" alt="" width={40} height={40} className="w-10 h-10 rounded-xl shrink-0" />
+        <Image src="/icon-192.png" alt="" width={40} height={40} unoptimized className="w-10 h-10 rounded-xl shrink-0" />
         <div className="min-w-0">
           <p className="text-sm font-bold text-white leading-tight">Install Unfugly</p>
           {deferred ? (

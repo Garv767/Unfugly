@@ -11,18 +11,30 @@
  * Storage contract (unified `camelCase`, matches docs/NEW_ARCHITECTURE.md 2.2):
  *   user_academic_overrides.details_json.manualOd = OdmlEntry[]
  *
- * Locally the durable source of truth is a dedicated `unfugly_odml_<netId>` key.
- * We deliberately do NOT rely on `unfuglyData_<netId>.overrides` locally because
- * the dashboard rewrites that whole object on every bundle load / scrape, which
- * would wipe entries before the backend sync route is live. Entries are synced
- * best-effort to `POST /api/v2/sync/user-overrides` for cross-device durability,
- * and we still read `overrides.manualOd` as a fallback (e.g. a fresh device that
- * only has the server bundle).
+ * Sync model:
+ *  - The working copy is the `unfugly_odml_<netId>` localStorage key.
+ *  - Every save is pushed to `POST /api/v2/sync/user-overrides`. Until that push
+ *    succeeds the list is marked `pending` in `unfugly_odml_meta_<netId>`.
+ *  - When a fresh `/api/v2/user/data` bundle arrives, `reconcileOdmlFromServer`
+ *    adopts the server list (`userOverrides.manualOd`) unless there are local
+ *    edits the server has not seen, in which case the local list is pushed again.
+ *    That is what restores entries after a logout or on a second device.
+ *  - Logout keeps a still-pending list (see utils/session.ts) so unsynced
+ *    entries are not lost.
  */
 
 import { getCachedUserEntry, notifyProfileUpdated } from './profileStorage';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
+export const ODML_KEY_PREFIX = 'unfugly_odml_';
+export const ODML_META_PREFIX = 'unfugly_odml_meta_';
+
+type Dict = Record<string, unknown>;
+
+function isDict(v: unknown): v is Dict {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
 
 export type OdmlCategory = 'OD' | 'ML';
 
@@ -38,9 +50,21 @@ export interface OdmlEntry {
   reason?: string;
 }
 
+interface OdmlMeta {
+  /** True while the local list has edits the server has not acknowledged. */
+  pending: boolean;
+  /** `Date.now()` of the last local edit. */
+  editedAt: number;
+}
+
 /* ------------------------------------------------------------------ *
  * Entry normalization + persistence
  * ------------------------------------------------------------------ */
+
+export const ODML_REASON_MAX = 80;
+export const ODML_HOURS_MAX = 12;
+const ODML_MAX_ENTRIES = 366;
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 function randomId(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -50,62 +74,130 @@ export function makeOdmlId(date: string, category: OdmlCategory): string {
   return `${date}-${category}-${randomId()}`;
 }
 
-function normalizeEntry(raw: any): OdmlEntry | null {
-  if (!raw || typeof raw !== 'object' || !raw.date) return null;
+/** True only for a real calendar date written as `YYYY-MM-DD`. */
+export function isValidYmd(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(y, mo - 1, d);
+  return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d;
+}
+
+/**
+ * Entries come from localStorage and from the server, so treat them as
+ * untrusted: drop anything without a real date and bound every field.
+ */
+function normalizeEntry(raw: unknown): OdmlEntry | null {
+  if (!isDict(raw)) return null;
+  const date = typeof raw.date === 'string' ? raw.date.slice(0, 10) : '';
+  if (!isValidYmd(date)) return null;
+
   const rawCat = String(raw.category ?? raw.type ?? 'OD').toUpperCase();
   const category: OdmlCategory = rawCat === 'ML' ? 'ML' : 'OD';
   // Default to all-day coverage unless explicitly partial.
   const allDay = raw.allDay !== false;
-  const excludedHours =
-    !allDay && Number.isFinite(Number(raw.excludedHours))
-      ? Math.max(0, Math.floor(Number(raw.excludedHours)))
+  const hours = Number(raw.excludedHours);
+  const excludedHours = allDay
+    ? undefined
+    : Number.isFinite(hours)
+    ? Math.min(ODML_HOURS_MAX, Math.max(1, Math.floor(hours)))
+    : 1;
+  const reason =
+    typeof raw.reason === 'string' && raw.reason.trim()
+      ? raw.reason.trim().slice(0, ODML_REASON_MAX)
       : undefined;
+
   return {
-    id: typeof raw.id === 'string' && raw.id ? raw.id : makeOdmlId(String(raw.date), category),
-    date: String(raw.date),
+    id: typeof raw.id === 'string' && ID_PATTERN.test(raw.id) ? raw.id : makeOdmlId(date, category),
+    date,
     category,
     allDay,
     excludedHours,
-    reason: typeof raw.reason === 'string' && raw.reason.trim() ? raw.reason.trim() : undefined,
+    reason,
   };
 }
 
-export function normalizeOdmlEntries(raw: any): OdmlEntry[] {
+/** Validates a raw list: one entry per date (the last one wins), sorted, bounded in size. */
+export function normalizeOdmlEntries(raw: unknown): OdmlEntry[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .map(normalizeEntry)
-    .filter((e): e is OdmlEntry => e !== null)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const byDate = new Map<string, OdmlEntry>();
+  for (const item of raw) {
+    const entry = normalizeEntry(item);
+    if (entry) byDate.set(entry.date, entry);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-ODML_MAX_ENTRIES);
 }
 
-function odmlKey(): string {
-  const netId = (getCachedUserEntry()?.netId || '').toLowerCase().trim();
-  return netId ? `unfugly_odml_${netId}` : 'unfugly_odml';
+function currentNetId(): string {
+  return (getCachedUserEntry()?.netId || '').toLowerCase().trim();
+}
+
+function odmlKey(netId: string): string {
+  return `${ODML_KEY_PREFIX}${netId || 'anon'}`;
+}
+
+function metaKey(netId: string): string {
+  return `${ODML_META_PREFIX}${netId || 'anon'}`;
+}
+
+function readMeta(netId: string): OdmlMeta {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(metaKey(netId)) || 'null');
+    if (isDict(parsed)) {
+      return { pending: parsed.pending === true, editedAt: Number(parsed.editedAt) || 0 };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { pending: false, editedAt: 0 };
+}
+
+function writeMeta(netId: string, meta: OdmlMeta): void {
+  try {
+    localStorage.setItem(metaKey(netId), JSON.stringify(meta));
+  } catch {
+    /* ignore storage write errors (quota / private mode) */
+  }
+}
+
+function readLocal(netId: string): OdmlEntry[] | null {
+  try {
+    const raw = localStorage.getItem(odmlKey(netId));
+    if (raw) return normalizeOdmlEntries(JSON.parse(raw));
+  } catch {
+    /* treat a corrupt value as missing */
+  }
+  return null;
+}
+
+function serverListFrom(overrides: unknown): OdmlEntry[] | null {
+  if (!isDict(overrides)) return null;
+  const list = overrides.manualOd ?? overrides.od_ml;
+  return Array.isArray(list) ? normalizeOdmlEntries(list) : null;
 }
 
 /**
- * Reads the student's logged OD/ML entries. Prefers the dedicated durable key;
- * falls back to the server bundle's `overrides.manualOd` (and seeds the key).
+ * Reads the student's logged OD/ML entries from the local working copy. On a
+ * device that has no working copy yet, falls back to the cached server bundle.
  */
 export function loadOdmlEntries(): OdmlEntry[] {
   if (typeof window === 'undefined') return [];
+  const netId = currentNetId();
 
-  try {
-    const raw = localStorage.getItem(odmlKey());
-    if (raw) return normalizeOdmlEntries(JSON.parse(raw));
-  } catch {
-    /* fall through to bundle fallback */
-  }
+  const local = readLocal(netId);
+  if (local) return local;
 
-  const fromBundle = normalizeOdmlEntries(getCachedUserEntry()?.data?.overrides?.manualOd);
-  if (fromBundle.length > 0) {
+  const data: unknown = getCachedUserEntry()?.data;
+  const fromBundle = isDict(data) ? serverListFrom(data.userOverrides) ?? serverListFrom(data.overrides) : null;
+  if (fromBundle && fromBundle.length > 0) {
     try {
-      localStorage.setItem(odmlKey(), JSON.stringify(fromBundle));
+      localStorage.setItem(odmlKey(netId), JSON.stringify(fromBundle));
     } catch {
       /* ignore */
     }
   }
-  return fromBundle;
+  return fromBundle || [];
 }
 
 /** IST timestamp as `dd/mm/yyyy hh:mm:ss:ms` (last-write-wins sync marker). */
@@ -119,24 +211,12 @@ function istStamp(): string {
 }
 
 /**
- * Persists the full OD/ML list. Local-first (so the feature works even before
- * the backend route is deployed); the backend sync is best-effort and silent.
+ * Pushes the list to the backend and clears the `pending` mark once the server
+ * has it. Deliberately a plain fetch (not authFetch): a 401/404 on this
+ * background write must never bounce the student to /login. A failed push
+ * stays pending and is retried by `reconcileOdmlFromServer`.
  */
-export function saveOdmlEntries(entries: OdmlEntry[]): void {
-  if (typeof window === 'undefined') return;
-  const lastEdited = istStamp();
-
-  // Durable local source of truth (survives dashboard cache rewrites).
-  try {
-    localStorage.setItem(odmlKey(), JSON.stringify(entries));
-    notifyProfileUpdated();
-  } catch {
-    /* ignore storage write errors (quota / private mode) */
-  }
-
-  // Best-effort remote sync. Deliberately uses a plain fetch (not authFetch) so
-  // a 401/404 on this non-critical write can never trigger a session refresh or
-  // bounce the student to /login — the local copy is the source of truth.
+function pushOdml(netId: string, entries: OdmlEntry[], editedAt: number): void {
   try {
     const token = localStorage.getItem('unfugly_token');
     fetch(`${API_URL}/api/v2/sync/user-overrides`, {
@@ -146,10 +226,75 @@ export function saveOdmlEntries(entries: OdmlEntry[]): void {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       credentials: 'include',
-      body: JSON.stringify({ manualOd: entries, lastEdited }),
-    }).catch(() => {});
+      body: JSON.stringify({ manualOd: entries, lastEdited: istStamp() }),
+    })
+      .then((res) => {
+        // Only clear the mark if nothing was edited while the request was in flight.
+        if (res.ok && readMeta(netId).editedAt === editedAt) writeMeta(netId, { pending: false, editedAt });
+      })
+      .catch(() => {});
   } catch {
-    /* network layer unavailable — local copy already saved */
+    /* network layer unavailable: stays pending */
+  }
+}
+
+/** Persists the full OD/ML list locally, then syncs it to the backend. */
+export function saveOdmlEntries(entries: OdmlEntry[]): void {
+  if (typeof window === 'undefined') return;
+  const netId = currentNetId();
+  const clean = normalizeOdmlEntries(entries);
+  const editedAt = Date.now();
+
+  try {
+    localStorage.setItem(odmlKey(netId), JSON.stringify(clean));
+    notifyProfileUpdated();
+  } catch {
+    /* ignore storage write errors (quota / private mode) */
+  }
+  writeMeta(netId, { pending: true, editedAt });
+  pushOdml(netId, clean, editedAt);
+}
+
+/**
+ * Call when a fresh `/api/v2/user/data` bundle arrives.
+ *
+ * @param netId         the bundle's net id
+ * @param userOverrides the bundle's `userOverrides` object
+ * @param requestedAt   `Date.now()` taken just before the bundle was requested
+ *
+ * The server list replaces the local one unless the local list was edited after
+ * the bundle was requested or still has an unacknowledged push; in that case
+ * the local list is pushed again instead.
+ */
+export function reconcileOdmlFromServer(netId: unknown, userOverrides: unknown, requestedAt: number): void {
+  if (typeof window === 'undefined') return;
+  const id = String(netId || '').toLowerCase().trim();
+  if (!id) return;
+
+  const meta = readMeta(id);
+  const local = readLocal(id);
+
+  if (local && meta.pending) {
+    pushOdml(id, local, meta.editedAt);
+    return;
+  }
+  if (meta.editedAt >= requestedAt) return;
+
+  const server = serverListFrom(userOverrides);
+  if (!server) return;
+  // An empty server list must not erase a local list that never reached the server.
+  if (server.length === 0 && local && local.length > 0 && meta.editedAt === 0) {
+    const editedAt = Date.now();
+    writeMeta(id, { pending: true, editedAt });
+    pushOdml(id, local, editedAt);
+    return;
+  }
+  if (JSON.stringify(server) === JSON.stringify(local)) return;
+  try {
+    localStorage.setItem(odmlKey(id), JSON.stringify(server));
+    notifyProfileUpdated();
+  } catch {
+    /* ignore */
   }
 }
 
@@ -164,11 +309,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * calendar (`{ "Nov '26": { "15": { dayOrder } } }`). Returns null for
  * holidays / weekends / unknown dates.
  */
-export function getDayOrderForDate(date: Date, calendarData: any): string | null {
-  if (!calendarData || !date || isNaN(date.getTime())) return null;
+export function getDayOrderForDate(date: Date, calendarData: unknown): string | null {
+  if (!isDict(calendarData) || !date || isNaN(date.getTime())) return null;
   const monthKey = `${MONTHS[date.getMonth()]} '${String(date.getFullYear()).slice(2)}`;
-  const dayData = calendarData[monthKey]?.[String(date.getDate())];
-  const dayOrder = dayData?.dayOrder;
+  const month = calendarData[monthKey];
+  const dayData = isDict(month) ? month[String(date.getDate())] : null;
+  const dayOrder = isDict(dayData) ? dayData.dayOrder : null;
   if (!dayOrder || dayOrder === '-') return null;
   return String(dayOrder);
 }
@@ -187,11 +333,16 @@ function toYmd(date: Date): string {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
+/** Today's date in the device's own time zone (`toISOString` would give the UTC date). */
+export function todayYmd(): string {
+  return toYmd(new Date());
+}
+
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function toNum(v: any): number {
+function toNum(v: unknown): number {
   const n = typeof v === 'number' ? v : parseInt(String(v), 10);
   return isNaN(n) ? 0 : n;
 }
@@ -206,7 +357,7 @@ function round2(n: number): number {
 
 export type DayOrderCourseHours = Record<string, Record<string, number>>;
 
-function parseDayOrder(dayName: any): string | null {
+function parseDayOrder(dayName: unknown): string | null {
   const m = String(dayName ?? '').trim().match(/(\d+)/);
   return m ? m[1] : null;
 }
@@ -216,22 +367,23 @@ function parseDayOrder(dayName: any): string | null {
  * belongs to, preferring a code the student is actually tracking in attendance.
  */
 function resolveSlotCourseCode(
-  slot: any,
-  courseBySlot: Record<string, any>,
+  slot: unknown,
+  courseBySlot: Dict,
   attendanceCodes: Set<string>
 ): string | null {
-  const title = String(slot?.title ?? slot?.slot ?? slot?.active_slot ?? '')
+  if (!isDict(slot)) return null;
+  const title = String(slot.title ?? slot.slot ?? slot.active_slot ?? '')
     .replace(/^Slot:\s*/i, '')
     .trim();
   const candidates: string[] = [];
 
-  const pushCode = (mapped: any) => {
-    if (!mapped) return;
+  const pushCode = (mapped: unknown) => {
+    if (!isDict(mapped)) return;
     const cc = String(mapped['Course Code'] ?? mapped.courseCode ?? '').trim().toUpperCase();
     if (cc) candidates.push(cc);
   };
 
-  if (slot?.courseCode) candidates.push(String(slot.courseCode).trim().toUpperCase());
+  if (slot.courseCode) candidates.push(String(slot.courseCode).trim().toUpperCase());
 
   const tokens = title.split(/[/+,\s]+/).map((t) => t.trim().toUpperCase()).filter(Boolean);
   for (const tk of tokens) pushCode(courseBySlot[tk]);
@@ -247,20 +399,24 @@ function resolveSlotCourseCode(
  * One occupied period cell == one class-hour (a 2-period lab counts as 2).
  */
 export function buildDayOrderCourseHours(
-  timetable: any,
-  courseData: any,
+  timetable: unknown,
+  courseData: unknown,
   attendanceCodes: Set<string>
 ): DayOrderCourseHours {
   const result: DayOrderCourseHours = {};
-  const days = timetable?.days;
+  const days = isDict(timetable) ? timetable.days : null;
   if (!Array.isArray(days)) return result;
 
-  const courseBySlot = (courseData && courseData.slotToCourse) || courseData || {};
+  const courseBySlot: Dict = isDict(courseData)
+    ? isDict(courseData.slotToCourse)
+      ? courseData.slotToCourse
+      : courseData
+    : {};
 
-  days.forEach((day: any, idx: number) => {
-    const dayOrder = parseDayOrder(day?.dayName) || String(idx + 1);
-    const slots = Array.isArray(day?.slots) ? day.slots : [];
-    slots.forEach((slot: any) => {
+  days.forEach((day: unknown, idx: number) => {
+    const dayOrder = parseDayOrder(isDict(day) ? day.dayName : null) || String(idx + 1);
+    const slots: unknown[] = isDict(day) && Array.isArray(day.slots) ? day.slots : [];
+    slots.forEach((slot) => {
       const code = resolveSlotCourseCode(slot, courseBySlot, attendanceCodes);
       if (!code || !attendanceCodes.has(code)) return;
       (result[dayOrder] ||= {})[code] = (result[dayOrder][code] || 0) + 1;
@@ -302,9 +458,9 @@ export interface SimulateOptions {
   leaveStart?: string | null;
   leaveEnd?: string | null;
   odml: OdmlEntry[];
-  calendarData: any;
-  timetable: any;
-  courseData: any;
+  calendarData: unknown;
+  timetable: unknown;
+  courseData: unknown;
   /** Attendance threshold as a fraction. Defaults to 0.75 (75%). */
   threshold?: number;
 }

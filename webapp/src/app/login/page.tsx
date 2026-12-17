@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, ShieldCheck, Lock, Mail, ArrowRight, KeyRound, Sparkles, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { silentRefreshToken } from '@/utils/apiClient';
-import { useAuthMethods, isSpPasswordRetired } from '@/utils/authMethods';
+import { useAuthMethods, fetchAuthMethods, isSpPasswordRetired } from '@/utils/authMethods';
+import { clearLocalSession } from '@/utils/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -100,10 +101,7 @@ export default function LoginPage() {
       const hashParams = new URLSearchParams(hashStr);
 
       if (searchParams.get('logout') === 'true') {
-        localStorage.removeItem('unfugly_token');
-        localStorage.removeItem('unfugly_refresh_token');
-        localStorage.clear();
-        sessionStorage.clear();
+        clearLocalSession();
         return;
       }
 
@@ -573,8 +571,11 @@ export default function LoginPage() {
   // ─────────────────────────────────────────────────────────────
   // 4. Post-Login Routing & Portal Check
   // ─────────────────────────────────────────────────────────────
-  const handlePostLoginCheck = (profile: UserProfile | null, token: string, needs?: AuthNeed[]) => {
+  const handlePostLoginCheck = async (profile: UserProfile | null, token: string, needs?: AuthNeed[]) => {
     setActiveProfile(profile);
+    // Ask for the flags here instead of reading component state: this also runs from the
+    // on-mount token / magic-link handlers, before the hook's first fetch has resolved.
+    const methods = await fetchAuthMethods();
 
     if (Array.isArray(needs)) {
       // Backend-driven: only prompt for what `needs` lists.
@@ -585,7 +586,7 @@ export default function LoginPage() {
       }
       // The Student Portal password prompt exists only while the backend still allows it.
       // Otherwise the SP link comes from the browser extension, so go on to the dashboard.
-      if (authMethods.spPassword && (needs.includes('sp_link') || needs.includes('sp_reconnect'))) {
+      if (methods.spPassword && (needs.includes('sp_link') || needs.includes('sp_reconnect'))) {
         setPortalStep('sp');
         setShowPortalModal(true);
         return;
@@ -596,7 +597,7 @@ export default function LoginPage() {
 
     // Older backend without `needs`. has_academia_access may now be null (batch unknown), so
     // require a strict `true` and never default it.
-    if (authMethods.spPassword && !profile?.has_sp_connected) {
+    if (methods.spPassword && !profile?.has_sp_connected) {
       setPortalStep('sp');
       setShowPortalModal(true);
     } else if (profile?.has_academia_access === true && !profile?.has_academia_connected) {

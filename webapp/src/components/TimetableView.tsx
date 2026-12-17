@@ -6,6 +6,7 @@ import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
 import { convertFacultyNameToUrl, formatFacultyName } from '@/utils/staffFinder';
 import { getCachedUserEntry } from '@/utils/profileStorage';
+import { useModalFocus } from '@/utils/useModalFocus';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -128,6 +129,8 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
     courseCode?: string;
   } | null>(null);
   const [editModal, setEditModal] = useState<{ slotId: string; title: string; room: string } | null>(null);
+  const editDialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(editDialogRef, editModal !== null, () => setEditModal(null));
 
   useEffect(() => {
      setIsMobile(window.innerWidth < 1024);
@@ -957,7 +960,12 @@ export default function TimetableView({ htmlContent, courseData, netId, calendar
           onClick={() => setEditModal(null)}
         >
           <div
-            className="bg-[#1a1d24] border border-white/10 rounded-t-2xl sm:rounded-2xl p-5 w-full sm:max-w-sm shadow-2xl space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-150"
+            ref={editDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit slot"
+            className="bg-[#1a1d24] border border-white/10 rounded-t-2xl sm:rounded-2xl p-5 w-full sm:max-w-sm shadow-2xl space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-150 outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start gap-3">

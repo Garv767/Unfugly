@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays, Bug } from 'lucide-react';
 import { openReportIssue } from '@/components/ReportIssueModal';
 import { getCachedUserEntry, getCachedAuthProfile } from '@/utils/profileStorage';
+import { clearLocalSession } from '@/utils/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -91,10 +92,10 @@ export default function DesktopSidebar({ profileData: propProfileData, calendarD
   const handleLogout = async () => {
     try {
       await fetch(`${API_URL}/api/v2/auth/logout`, { method: 'POST', credentials: 'include' });
-      localStorage.clear();
+      clearLocalSession();
       router.push('/login');
     } catch {
-      localStorage.clear();
+      clearLocalSession();
       router.push('/login');
     }
   };

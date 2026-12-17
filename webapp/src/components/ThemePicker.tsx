@@ -1,24 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Check, Palette } from 'lucide-react';
-import { THEMES, THEME_CHANGE_EVENT, getStoredTheme, setTheme, type ThemeId } from '@/utils/theme';
+import { DEFAULT_THEME, THEMES, THEME_CHANGE_EVENT, getStoredTheme, setTheme, type ThemeId } from '@/utils/theme';
+
+function subscribeTheme(onChange: () => void): () => void {
+  window.addEventListener(THEME_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
+  };
+}
+const serverTheme = (): ThemeId => DEFAULT_THEME;
 
 /** Accent color chooser. Saved on this device and applied instantly. */
 export default function ThemePicker() {
-  const [current, setCurrent] = useState<ThemeId>('blue');
+  const current = useSyncExternalStore(subscribeTheme, getStoredTheme, serverTheme);
 
-  useEffect(() => {
-    setCurrent(getStoredTheme());
-    const sync = () => setCurrent(getStoredTheme());
-    window.addEventListener(THEME_CHANGE_EVENT, sync);
-    return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
-  }, []);
-
-  const choose = (id: ThemeId) => {
-    setCurrent(id);
-    setTheme(id);
-  };
+  const choose = (id: ThemeId) => setTheme(id);
 
   return (
     <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl p-5">

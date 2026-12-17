@@ -6,6 +6,7 @@ import { ChevronLeft, User, Award, BookOpen, Calendar, Layers, LogOut, ShieldChe
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 import ThemePicker from '@/components/ThemePicker';
+import { clearLocalSession } from '@/utils/session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -175,10 +176,10 @@ export default function ProfilePage() {
   const handleLogout = async () => {
     try {
       await fetch(`${API_URL}/api/v2/auth/logout`, { method: 'POST', credentials: 'include' });
-      localStorage.clear();
+      clearLocalSession();
       router.push('/login');
     } catch {
-      localStorage.clear();
+      clearLocalSession();
       router.push('/login');
     }
   };
