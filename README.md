@@ -23,11 +23,11 @@ Unfugly has evolved from an extension-based scraper into a **Webapp-First Ecosys
    - Redis-cached RFC 5545 iCalendar (`webcal://` / `.ics`) subscription feed with $O(1)$ day-order shift invalidation.
    - Razorpay subscription integration for semester-pass access.
 
-3. **[Convoy App (Campus Carpooling)](file:///docs/NEW_ARCHITECTURE.md#7-multi-app-expansion-convoy--marketplace)**:
+3. **[Convoy App (Campus Carpooling)](file:///docs/ARCHITECTURE.md#7-multi-app-expansion-convoy--marketplace)**:
    - Safe, peer-to-peer campus ride sharing sharing the same database.
    - Verified passenger and driver gender checks directly from Student Portal profile records (`female_only`, `male_only`, `any`).
 
-4. **[Campus Marketplace](file:///docs/NEW_ARCHITECTURE.md#7-multi-app-expansion-convoy--marketplace)**:
+4. **[Campus Marketplace](file:///docs/ARCHITECTURE.md#7-multi-app-expansion-convoy--marketplace)**:
    - Verified student marketplace for textbooks, lab coats, and electronics with zero anonymous accounts.
 
 5. **[Chrome Extension (Companion)](file:///extension)**:
@@ -81,7 +81,7 @@ Unfugly/
 │   └── routes/v2/          # V3 architecture routes
 ├── extension/              # Chrome extension companion source
 ├── docs/                   # Architectural blueprints & specifications
-│   └── NEW_ARCHITECTURE.md # Full V3 technical specification
+│   └── ARCHITECTURE.md # Full V3 technical specification
 └── README.md               # This documentation
 ```
 
@@ -89,6 +89,6 @@ Unfugly/
 
 ## 📖 Key Documentation
 
-- 📘 **[V3 Technical Architecture Blueprint](file:///docs/NEW_ARCHITECTURE.md)**: Deep dive into schema, encryption vaults, CAPTCHA bypass mechanics, calendar engine, and predictive math.
+- 📘 **[V3 Technical Architecture Blueprint](file:///docs/ARCHITECTURE.md)**: Deep dive into schema, encryption vaults, CAPTCHA bypass mechanics, calendar engine, and predictive math.
 - 🗄️ **[Database Migration Script](file:///unfugly-backend/migrations/20261115_v3_schema.sql)**: Non-destructive Supabase SQL migration for `profiles`, overrides, timetables, and convoy tables.
 - 🛡️ **[Workspace Rules](file:///.agents/AGENTS.md)**: Development guidelines, commit conventions, and security constraints.

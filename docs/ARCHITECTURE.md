@@ -963,8 +963,41 @@ To run the full Unfugly ecosystem locally on your development workstation:
 ---
 
 ## 12. Planned Enhancements
-- **SP Extension Toast Notifications (`extension/sp/sp_content.js`)**: Add unified non-blocking toast notifications to the Student Portal extension UI for sync, session, and action feedback (matching Academia's `displayInfoMessage` pattern, zero emojis).
+- ~~**SP Extension Toast Notifications (`extension/sp/sp_content.js`)**: Add unified non-blocking toast notifications to the Student Portal extension UI for sync, session, and action feedback (matching Academia's `displayInfoMessage` pattern, zero emojis).~~ *(Implemented: 1:1 copy of Academia `displayInfoMessage` added to `extension/sp/sp_content.js`)*
 - **No Floating Dialog Boxes (Extension UI)**: Replace floating overlay panels/dialog boxes across extension pages (e.g., Academia `FEEDBACK FAST-TRACK`, Polling Assistant, SP Feedback Fast-Track) with clean inline/embedded page controls so extension tools never cover portal content.
+
+---
+
+## 13. V3 Release Feature Governance & Feature Flags
+### 13.1 Authentication, Onboarding & Batch Rules
+- **Email OTP Signup:** Prompt user to vault their Academia password if an Academia account exists (verified via Zoho's official endpoint), enabling future sign-in and Academia session sync (timetable, calendar, feedback fast-track, profile photo via legacy non-Playwright fetch, and DB profile population).
+- **Direct Academia Sign-In Signup:** Follow the same onboarding and DB profile population flow, and mark the user's email as verified in Supabase `auth.users`.
+- **Optional Portal Password:** Users may optionally set a separate Unfugly portal password.
+- **New Students (`>= 2030` Batch):** Do **not** have access to Academia (`academia.srmist.edu.in`). Their timetable is only available when synced from Student Portal via the browser extension.
+- **Timetable DB Persistence Rule:** In any case where a timetable is fetched (via Student Portal inline sync, Academia inline sync, or webapp session sync), it must be persisted/updated in the backend DB (`push_unified_sync` / `sync` endpoint).
+- **Direct SP NetID + Password Login:** Disabled via feature flag (`spPassword`).
+- **Report an Issue (`ReportIssueModal.tsx`):** Always enabled and accessible **outside of login** (unauthenticated routes included).
+
+### 13.2 GPA, Profile & Calendar Scope
+- **GPA (`/gpa`):** Defaults to manual calculation (credits + expected grades for N subjects) and supports syncing from Student Portal via the extension, storing **per-semester total credits and SGPA** (rather than only a delta).
+- **Profile (`/profile`):** Renders whichever profile fields exist in the DB and hides unavailable fields.
+- **Calendar (`/calendar`):** Advanced calendar features (24h cache, 10 syncs/day rate limit, semester-scoped class generation, WebCal sync, mobile accordion) are gated OFF via feature flag; only the standard calendar fetched from Academia's calendar table is shown.
+
+### 13.3 Feature-Flagged Modules (Default: `false` / OFF)
+- `spPasswordLogin` — Direct SP NetID + password login.
+- `exams` — `/exams` page (exam schedule, exam seats, 1-click hall ticket PDF download).
+- `odmlPredictor` — Manual OD/ML entry UI and day-order-aware attendance predictor (`odml.ts`).
+- `calendarAdvanced` — 24h local calendar cache, 10 syncs/day rate limit, semester-scoped class generation, WebCal sync, and mobile accordion calendar.
+- `mobileTutorial` — Interactive spotlight mobile tutorial (`MobileTutorial.tsx`).
+- `staffFinderWebapp` — 1-click SRM Staff Finder lookup in the webapp (`staffFinder.ts`).
+- `spCaptchaOnnx` — In-browser ONNX SP Captcha Solver (`offscreen.html`, `offscreen.js`, `extension/lib/onnx/*`).
+- `spCookieProbeAuth` — SP cookie probe auth (`studentProfile.jsp` -> `POST /api/v2/auth/probe-sp`).
+- **Retired Infra:** Cloudflare Smart Placement Relay (`wrangler.toml`) and AWS Lambda SP Relay (`lambda-sp-relay/`) are not required while SP backend auth/scraping is disabled.
+
+### 13.4 Extension Update Changelog & Popup Entry Points
+- **Update Changelog (`https://unfugly.app/extension/changelog`):** Publicly accessible changelog page in the webapp with Extension (first) and Webapp sections. `extension/background.js` listens to `chrome.runtime.onInstalled` (`details.reason === 'update'`) and opens `https://unfugly.app/extension/changelog`.
+- **Standalone Issue Reporting (`https://unfugly.app/report`):** Publicly accessible page that opens `ReportIssueModal.tsx` without requiring login, submitting `eventType: 'issue_report'` to `POST /api/v2/analytics/track`.
+- **Popup Layout (`extension/popup.html`):** Row 1 (`Student Portal`, `Academia`), Row 2 (`eCurricula`, `Web App`), Row 3 (`Changelog`, `Report Issue`), plus `Community` and `Rate on Chrome Web Store`.
 
 
 

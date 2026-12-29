@@ -8,7 +8,7 @@
  * the leave-range simulator counts the real number of class-hours that fall on
  * each day order (from the student's timetable) instead of a flat guess.
  *
- * Storage contract (unified `camelCase`, matches docs/NEW_ARCHITECTURE.md 2.2):
+ * Storage contract (unified `camelCase`, matches docs/ARCHITECTURE.md 2.2):
  *   user_academic_overrides.details_json.manualOd = OdmlEntry[]
  *
  * Sync model:
