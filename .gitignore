@@ -16,3 +16,6 @@ scratch/
 # Separate standalone backend repository
 unfugly-backend/
 
+# Generated launch video outputs
+brag-output/
+
