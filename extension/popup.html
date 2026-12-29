@@ -3,42 +3,94 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
         body {
-            width: 260px;
+            width: 290px;
             margin: 0;
-            padding: 14px;
-            background-color: #0f172a;
-            color: #ffffff;
-            font-family: 'Inter', sans-serif;
-            text-align: center;
+            padding: 16px;
+            background-color: #141414;
+            color: #e2e8f0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+            box-sizing: border-box;
         }
         .header {
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
             gap: 8px;
-            margin-bottom: 8px;
         }
         .logo {
-            width: 20px;
-            height: 20px;
-            border-radius: 4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
         }
         .title {
             font-size: 16px;
             font-weight: 700;
             margin: 0;
-            background: linear-gradient(135deg, #1E88E5, #1565C0);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            letter-spacing: 0.5px;
+            color: #ffffff;
+            letter-spacing: 0.2px;
+        }
+        .version-badge {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #94a3b8;
+            background: #242424;
+            border: 1px solid #333333;
+            padding: 2px 8px;
+            border-radius: 12px;
         }
         .description {
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin: 0 0 12px 0;
+            line-height: 1.45;
+        }
+        .status-card {
+            background: #1e1e1e;
+            border: 1px solid #2c2c2c;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+        }
+        .status-label {
+            color: #9ca3af;
+            font-weight: 500;
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
             font-size: 11px;
-            color: #aaaaaa;
-            margin: 0 0 14px 0;
-            line-height: 1.4;
+        }
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #64748b;
+        }
+        .dot.active {
+            background: #81C784;
+        }
+        .button-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
         }
         .button-row {
             display: flex;
@@ -50,34 +102,32 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            padding: 8px 0;
+            padding: 8px 10px;
             border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            border: 1px solid #2e2e2e;
+            background: #1e1e1e;
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.15s ease-in-out;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
             text-decoration: none;
-            color: #ffffff;
+            color: #e2e8f0;
             outline: none;
         }
-        .btn-academia {
-            background: rgba(30, 136, 229, 0.08);
-            border-color: rgba(30, 136, 229, 0.2);
-            color: #1E88E5;
+        .btn:hover {
+            background: #2a2a2a;
+            border-color: #404040;
+            color: #ffffff;
         }
-        .btn-academia:hover {
-            background: rgba(30, 136, 229, 0.15);
-            border-color: rgba(30, 136, 229, 0.5);
+        .btn-primary {
+            background: rgba(30, 136, 229, 0.14);
+            border-color: rgba(30, 136, 229, 0.38);
+            color: #60a5fa;
         }
-        .btn-webapp {
-            background: rgba(168, 85, 247, 0.08);
-            border-color: rgba(168, 85, 247, 0.2);
-            color: #a855f7;
-        }
-        .btn-webapp:hover {
-            background: rgba(168, 85, 247, 0.15);
-            border-color: rgba(168, 85, 247, 0.5);
+        .btn-primary:hover {
+            background: rgba(30, 136, 229, 0.24);
+            border-color: rgba(30, 136, 229, 0.65);
+            color: #93c5fd;
         }
         .btn:active {
             transform: scale(0.98);
@@ -86,27 +136,65 @@
 </head>
 <body>
     <div class="header">
-        <img class="logo" src="images/icon48.png" alt="Logo" onerror="this.style.display='none'">
-        <h1 class="title">Unfugly</h1>
+        <div class="brand">
+            <img class="logo" src="images/icon48.png" alt="Unfugly" onerror="this.style.display='none'">
+            <h1 class="title">Unfugly</h1>
+        </div>
+        <span id="ext-version" class="version-badge">v3.0.1</span>
     </div>
-    <p class="description">Revamp your SRM Academia portal with a premium dashboard, fast feedback, and downloadable timetable.</p>
-    <div class="button-row">
-        <a id="open-academia" class="btn btn-academia" href="#">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                <path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"></path>
-            </svg>
-            Academia
-        </a>
-        <a id="open-webapp" class="btn btn-webapp" href="#">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-            </svg>
-            Web App
-        </a>
+
+    <p class="description">Unified dark dashboard, attendance predictor, and 1-click timetable &amp; hall ticket tools for SRM portals.</p>
+
+    <div class="status-card">
+        <div class="status-row">
+            <span class="status-label">Student Portal</span>
+            <span id="sp-status" class="status-pill"><span class="dot"></span><span>Checking...</span></span>
+        </div>
+        <div class="status-row">
+            <span class="status-label">Academia</span>
+            <span id="acad-status" class="status-pill"><span class="dot"></span><span>Checking...</span></span>
+        </div>
     </div>
+
+    <div class="button-grid">
+        <a id="open-sp" class="btn btn-primary" href="#">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <path d="M9 3v18"></path>
+            </svg>
+            Student Portal
+        </a>
+        <div class="button-row">
+            <a id="open-academia" class="btn" href="#">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                    <path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"></path>
+                </svg>
+                Academia
+            </a>
+            <a id="open-webapp" class="btn" href="#">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                Web App
+            </a>
+        </div>
+        <div class="button-row">
+            <a id="open-convoy" class="btn" href="#">
+                <img src="images/convoy-icon.svg" width="14" height="14" alt="Convoy" style="border-radius:3px;display:block;">
+                Convoy
+            </a>
+            <a id="open-whatsapp" class="btn" href="#" style="color:#81C784;border-color:rgba(129,199,132,0.28);background:rgba(129,199,132,0.08);">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                </svg>
+                Community
+            </a>
+        </div>
+    </div>
+
     <script src="popup.js"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Unfugly",
-  "version": "3.0.0",
-  "description": "Revamp your Academia with a unified dashboard and Auto-generates a downloadable timetable",
+  "version": "3.0.4",
+  "description": "Revamp SRM Student Portal & Academia with a unified dark dashboard, attendance predictor, and downloadable timetable.",
   "permissions": [
     "cookies",
     "storage",
@@ -12,20 +12,17 @@
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
   "host_permissions": [
-    "https://srmist.edu.in/*",
     "https://*.srmist.edu.in/*",
-    "https://dld.srmist.edu.in/*",
-    "https://theajack.github.io/*",
     "https://creatorapp.zoho.com/srm_university/*",
-    "https://unfugly-backend.onrender.com/*",
-    "http://localhost:5000/*",
-    "https://zoho.in/*",
-    "https://*.zoho.in/*",
-    "https://zoho.com/*",
-    "https://*.zoho.com/*",
-    "https://*.zohocdn.com/*"
+    "https://unfugly-backend.onrender.com/*"
   ],
   "content_scripts": [
+    {
+      "matches": ["https://academia.srmist.edu.in/*", "https://creatorapp.zoho.com/srm_university/*"],
+      "js": ["academia/pollingNetworkHook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
     {
       "matches": ["https://academia.srmist.edu.in/*", "https://creatorapp.zoho.com/srm_university/*"],
       "js": [
@@ -40,6 +37,7 @@
         "common/predict.js",
         "academia/analytics.js",
         "academia/imageURLScript.js",
+        "academia/polling.js",
         "academia/content.js"
       ],
       "css": ["styles.css"]
@@ -56,7 +54,8 @@
         "common/storageSchema.js",
         "common/editTimetable.js",
         "common/predict.js",
-        "sp/sp_content.js"
+        "sp/sp_content.js",
+        "sp/spFeedback.js"
       ],
       "css": ["styles.css"]
     },

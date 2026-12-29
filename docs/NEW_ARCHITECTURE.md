@@ -245,6 +245,8 @@ All three clients (SP Extension, Academia Extension, Webapp) and `/api/v2/sync/*
 - `unfuglySpSession`: `{ cookies, valid, lastCaptured, netId }` (Service Worker)
 - `unfuglyAcadSession`: `{ cookies, lastCaptured }` (Service Worker)
 - `unfuglySpNavState` (`sessionStorage`): `{ view, tabKey, scroll }`
+- `unfuglyPollingQueues_${netId}` (`chrome.storage.local`): `{ queues: { [slot]: [{ courseCode, courseTitle, slot, category, credit, maxStrength, addedAt }] }, updatedAt }` (Academia elective polling priority queues per slot)
+- `unfuglyPollingCapturedCall_${netId}` (`chrome.storage.local`): `{ captureId, url, method, headers, body, summary, capturedAt, lastOutcome }` (Last captured user polling `Update` POST request for manual/0.5s auto-replay on server timeouts)
 
 ### 2.4 Extension-Local Session Sharing (`SP` ↔ `Academia`)
 To avoid security risks and server-side cookie storage, portal session cookies are never persisted on the backend:
@@ -899,6 +901,28 @@ To ensure zero drop-off, total privacy separation, and seamless inter-service au
   - Executes active background probe against `students/report/studentPersonalDetails.jsp` (`iden=17`) to verify session validity.
   - Dispatches validated session cookies to `POST /api/v2/auth/probe-sp` to establish seamless extension authentication without prompting students for credentials.
 
+### 10.16 Academia Elective Polling Queue, Dropdown Auto-Fill & 0.5s Update Replay (`extension/academia/polling.js`, `extension/academia/pollingNetworkHook.js`)
+- **Purely Local Per-Slot Priority Queues (`chrome.storage.local`)**:
+  - Stores slot-grouped priority queues locally under `unfuglyPollingQueues_${netId}` (`camelCase` schema `{ queues: { [slot]: [{ courseCode, courseTitle, slot, category, credit, maxStrength, addedAt }] }, updatedAt }`), strictly decoupled from `unfuglyData_*` backend sync listeners.
+- **My Electives Page Queue Builder (`#Page:My_Electives_18_or_21_Regulation`)**:
+  - Parses the offered electives table (`#zc-viewcontainer_My_Electives_18_or_21_Regulation table.TFtable`) dynamically by header names (`Slot`, `Course Code`, `Course Title`, `Category`, `Credit`, `Max Strength`).
+  - Injects per-row queue toggle controls directly into `table.TFtable` alongside a collapsible dark-mode floating drawer to reorder priorities (`#1`, `#2`, ...) within each slot, remove items, or clear slot queues.
+- **Polling Page Dropdown Automation (`#Page:Course_Registration_Page_18_Regulation`)**:
+  - Targets Zoho Creator form `PE_OE_Registration` (`div.subformRow[elname="dataRow"]` inside `Select_your_Courses_here`), which submits all slot rows together via one bottom `Update` button (`POST .../form/PE_OE_Registration/edit`).
+  - Reads each row's pre-assigned slot (`.zc-Select_your_Courses_here-Slot`), waits for Zoho's `actiontype: 2` onLoad workflow to finish disabling `Slot` and applying `clear` + `task: 1005 append` on `Course_Code`, opens `.select2-container.zc-Select_your_Courses_here-Course_Code`, matches directly when appended options are already saturated/loaded (including `<= 10` choices where `.select2-search-hidden` hides the input, or empty `[]` lists) or searches by `courseCode` via `#select2-drop input.select2-input` (`keydown` / `input` / `keyup` events), selects the matched option, and automatically falls back down that slot's priority queue if unavailable.
+  - Provides a draggable floating dark-mode assistant (`#unfugly-polling-panel`) and an inline horizontal toolbar (`#unfugly-polling-inline-bar`) directly above Zoho's single bottom `Update` button with a direct **"Search Top Priority Available"** trigger that scans every active slot from priority `#1` down so the student only needs to click the single bottom `Update` button (`input[name="update"].zc-live-primary-btn`, highlighted without auto-submitting).
+  - Detects Zoho's post-submission completion screen (`"successfully completed the course registration"`) and surfaces a direct **View Confirmation** shortcut to `#Page:Course_Confirmation_Elective_Polling`.
+- **Exact `Update` API Capture, 0.5s Auto-Replay & Unavailable Course Fallback (`pollingNetworkHook.js` + `unfuglyPollingCapturedCall_${netId}`)**:
+  - A lightweight `MAIN`-world script (`extension/academia/pollingNetworkHook.js`, registered at `document_start`) intercepts the exact `POST` submit XHR/fetch initiated when the student clicks `Update`, forwarding the request snapshot (`url`, `method`, sanitized `headers`, serialized `body`) and live response status to `polling.js` via `CustomEvent`s and persisting it locally per `netId` (`unfuglyPollingCapturedCall_${netId}`).
+  - Inside `MAIN` world (preserving identical same-origin cookies/headers), on clicking `Update`, Unfugly arms automatic `0.5s` replay (`500ms` interval, `2500ms` per-request abort timeout, max `3` concurrent hung sockets to avoid stalling HTTP/1.1 connections) if the portal hangs or fails transiently (alongside manual `Replay Every 0.5s`, `Once`, and `Stop Replay` controls). Replay automatically stops upon confirmed Zoho success (clearing stale capture state and syncing same-hash completion refreshes), `401/403` auth failure, or course-unavailability/Deluge `scriptCancelSubmit` rejections (`course_unavailable`)—where Unfugly clears the stale submission and auto-selects the next queued priority course in affected filled slots so the student can simply click `Update` again.
+
+### 10.17 Student Portal Feedback Fast-Track (`extension/sp/spFeedback.js`)
+- **DOM-Based Detection**: Watches for `#frmStaffAssessment` (loaded by `StaffAssessmentNew.jsp` + `StaffAssessmentNewInner.jsp`, e.g., `listId137` on batch 2030) via `MutationObserver` and auto-removes the panel when navigating away.
+- **Exact Academia Parity & Dynamic Field Discovery (`DisplayFormat=1`)**: Matches Academia's `FEEDBACK FAST-TRACK` UI and state flow (`Ready` / `Running` / `Paused` / `Finished`, `Start Autofill` / `Stop` / `Resume` / `Reset`, Rating selector, Comments textarea) without hardcoded field counts — dynamically fills all empty `select.clsAnswer[id^="cmbAnswer_"]` dropdowns (`1` = `Excellent`, `2` = `Very Good`, `3` = `Good`, `4` = `Average`, `5` = `Poor`, `0` = `[ Select ]`) and empty `textarea[id^="txtRemarks_"]` fields for any mix of theory, practical, or joint courses.
+- **Safe Client-Side Review (F5 Compatible)**: Never calls `StaffAssessmentNewInner.jsp` (`ids=3`) directly from the extension or backend; leaves `Submit` (`#btnSave`) -> `Confirm` (`#btnConfirm`) for the student to click through SP's own jQuery `funSubmit()`.
+- **`DisplayFormat=2` Fallback**: Detects radio/checkbox survey mode (`#hdnDisplayFormat == '2'`) and disables `Start Autofill` with a manual-completion notice.
+- **Single `+1` Submission Increment**: Observes `#divconfirmloading` after `#btnConfirm` click and sends `{ action: 'increment_feedback_count', source: 'sp_extension' }` to `extension/background.js` (`POST /api/v2/feedback/increment`) strictly once per appraisal key (`sessionStorage` guard) upon `.alert-success`.
+
 ---
 
 ## 11. Developer Tutorial & Setup Guide
@@ -935,6 +959,12 @@ To run the full Unfugly ecosystem locally on your development workstation:
    - When any scraper hits `youLogin.jsp` or 302 redirect, it retrieves `encrypted_sp_password`, re-authenticates silently, and completes the request seamlessly.
 4. **Offline & Scoped Sync**:
    - Students can manually refresh on any page. Backend executes scoped scrapers (`scope=exams`, `scope=gpa`, `scope=calendar`, `scope=all`) avoiding unnecessary portal load.
+
+---
+
+## 12. Planned Enhancements
+- **SP Extension Toast Notifications (`extension/sp/sp_content.js`)**: Add unified non-blocking toast notifications to the Student Portal extension UI for sync, session, and action feedback (matching Academia's `displayInfoMessage` pattern, zero emojis).
+- **No Floating Dialog Boxes (Extension UI)**: Replace floating overlay panels/dialog boxes across extension pages (e.g., Academia `FEEDBACK FAST-TRACK`, Polling Assistant, SP Feedback Fast-Track) with clean inline/embedded page controls so extension tools never cover portal content.
 
 
 

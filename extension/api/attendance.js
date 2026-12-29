@@ -6,11 +6,28 @@
  */
 async function fetchAttendanceRaw() {
     const url = "https://academia.srmist.edu.in/srm_university/academia-academic-services/page/My_Attendance";
-    const response = await fetch(url, {
+    let response = await fetch(url, {
+        credentials: 'include',
         headers: {
             'X-Requested-With': 'XMLHttpRequest'
         }
     });
+    if (response.status === 403) {
+        // Retry without X-Requested-With in case Zoho Creator rejects XHR header on this route
+        response = await fetch(url, { credentials: 'include' });
+    }
+    if (!response.ok && typeof backgroundFetch === 'function') {
+        const bgRes = await backgroundFetch(url, {
+            credentials: 'include',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (bgRes && bgRes.ok) {
+            return typeof bgRes.text === 'function' ? await bgRes.text() : bgRes.text;
+        }
+        if (bgRes && bgRes.status) {
+            throw new Error(`Failed to fetch My_Attendance: ${bgRes.status}`);
+        }
+    }
     if (!response.ok) {
         throw new Error(`Failed to fetch My_Attendance: ${response.status}`);
     }
@@ -253,9 +270,9 @@ function extractMarksDataFromDocument(doc) {
                             const obtainedM = isAbsent ? 0 : parseFloat(obtainedVal);
 
                             components.push({
-                                ComponentName: componentName,
-                                MaxMarks: maxM,
-                                ObtainedMarks: isAbsent ? 'Absent' : obtainedM
+                                componentName: componentName,
+                                maxMarks: maxM,
+                                obtainedMarks: isAbsent ? 'Absent' : obtainedM
                             });
 
                             totalMaxMarks += maxM;
@@ -273,12 +290,12 @@ function extractMarksDataFromDocument(doc) {
             }
 
             marksData.push({
-                CourseCode: courseCode,
-                CourseTitle: courseMap[courseCode] ? courseMap[courseCode].courseTitle : 'Unknown Course',
-                CourseType: courseType,
-                Components: components,
-                TotalMaxMarks: parseFloat(totalMaxMarks.toFixed(2)),
-                TotalObtainedMarks: parseFloat(totalObtainedMarks.toFixed(2))
+                courseCode: courseCode,
+                courseTitle: courseMap[courseCode] ? courseMap[courseCode].courseTitle : 'Unknown Course',
+                courseType: courseType,
+                components: components,
+                totalMaxMarks: parseFloat(totalMaxMarks.toFixed(2)),
+                totalObtainedMarks: parseFloat(totalObtainedMarks.toFixed(2))
             });
         }
     }
@@ -295,7 +312,7 @@ async function fetchAttendanceData(previousAttendanceData) {
     if (!doc) {
         throw new Error("Could not parse My_Attendance Zoho payload.");
     }
-    
+
     return {
         attendanceData: extractAttendanceDataFromDocument(doc, previousAttendanceData),
         marksData: extractMarksDataFromDocument(doc)

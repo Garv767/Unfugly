@@ -320,8 +320,12 @@ async function checkVersion() {
         const currentPart = currentParts[i] || 0;
         const latestPart = latestParts[i] || 0;
         if (currentPart < latestPart) {
-            chrome.runtime.sendMessage({ action: "trigger_update" }); // Signal background script
-            displayInfoMessage(`A new Version is available, updating...`, 5000, 'critical');
+            chrome.runtime.sendMessage({ action: "trigger_update" }, (res) => {
+                const msg = (chrome.runtime.lastError || res?.status === 'update_available')
+                    ? `Unfugly updated to v${latestVersion}. Please refresh the page.`
+                    : `Unfugly v${latestVersion} available, updating...`;
+                displayInfoMessage(msg, 8000, 'critical');
+            });
             return;
         }
         if (currentPart > latestPart) {
@@ -2118,6 +2122,10 @@ function renderProfilePanel(profileData, container, dayOrder) {
             <div id="unfugly-profile-initials" style="display: none; width: 80px; height: 80px; border-radius: 50%; border: 3px solid #1E88E5; background: linear-gradient(135deg, rgba(30,136,229,0.3), rgba(30,136,229,0.1)); color: #1E88E5; font-size: 24px; font-weight: 700; align-items: center; justify-content: center; margin: 0 auto; letter-spacing: 2px; user-select: none;">
                 ${(profileData.name || 'U').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
             </div>
+            <button type="button" id="unfugly-sync-sp-btn" style="margin-top: 12px; background: rgba(30,136,229,0.15); border: 1px solid rgba(30,136,229,0.4); color: #60a5fa; border-radius: 20px; padding: 5px 14px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                <span>+ Sync SP</span>
+            </button>
         </div>
         <div id="unfugly-profile-details-wrapper"></div>
     `;
@@ -2131,6 +2139,33 @@ function renderProfilePanel(profileData, container, dayOrder) {
             detailsWrapper.appendChild(child);
         }
     });
+
+    const profileSyncSpBtn = detailsWrapper.querySelector('#unfugly-sync-sp-btn');
+    if (profileSyncSpBtn) {
+        profileSyncSpBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            profileSyncSpBtn.disabled = true;
+            profileSyncSpBtn.querySelector('span').textContent = 'Syncing SP...';
+            chrome.runtime.sendMessage({ action: 'sync_sp_from_academia', netId: getNetId() || '' }, (res) => {
+                profileSyncSpBtn.disabled = false;
+                profileSyncSpBtn.querySelector('span').textContent = '+ Sync SP';
+                if (chrome.runtime.lastError || !res) {
+                    displayInfoMessage('Could not reach extension service worker.', 3500, 'error');
+                    return;
+                }
+                if (res.needsLogin) {
+                    displayInfoMessage('Please sign into Student Portal first to sync SP.', 4000, 'info');
+                    window.open(res.loginUrl || 'https://sp.srmist.edu.in/', '_blank', 'noopener,noreferrer');
+                    return;
+                }
+                if (!res.success) {
+                    displayInfoMessage('SP sync failed: ' + (res.error || 'Unknown error'), 4000, 'error');
+                    return;
+                }
+                displayInfoMessage('Student Portal session verified & synced!', 3500, 'success');
+            });
+        });
+    }
 
     // Add Hamburger menu with exact screenshot styling
     const menuContainer = document.createElement('div');
@@ -2647,13 +2682,18 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         return '#E57373';
     };
 
+    // Support both camelCase (DB/v2+v3) and PascalCase (legacy scraper) marks schemas
+    const getCourseCode = (item) => String(item?.CourseCode ?? item?.courseCode ?? '').trim();
+    const getTotalMax = (item) => Number(item?.TotalMaxMarks ?? item?.totalMaxMarks ?? 0);
+    const getTotalObtained = (item) => Number(item?.TotalObtainedMarks ?? item?.totalObtainedMarks ?? 0);
+
     // Detect 50+50 split for course codes starting with '26', else 60+40
     // P, L, N, M courses are 100% internal; Theory (T) courses are internal only if TotalMaxMarks > cap
-    const isFiftyFiftyCourse = (item) => item.CourseCode.trim().startsWith('26');
+    const isFiftyFiftyCourse = (item) => getCourseCode(item).startsWith('26');
     const isFullyInternal = (item) => {
-        const codeUpper = item.CourseCode.trim().toUpperCase();
+        const codeUpper = getCourseCode(item).toUpperCase();
         const cap = isFiftyFiftyCourse(item) ? 50 : 60;
-        return /[PLNM]$/.test(codeUpper) || item.TotalMaxMarks > cap;
+        return /[PLNM]$/.test(codeUpper) || getTotalMax(item) > cap;
     };
 
     // Build a courseCode → {credit, faculty} lookup from slot-keyed courseData
@@ -2685,20 +2725,29 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
     container.style.gap = '1rem';
 
     marksData.forEach(item => {
+        if (!item || typeof item !== 'object') return;
+        const courseCode = getCourseCode(item);
+        if (!courseCode) return;
+        const courseType = item.CourseType ?? item.courseType ?? '';
+        const totalMaxMarks = getTotalMax(item);
+        const totalObtainedMarks = getTotalObtained(item);
+
         const internal = isFullyInternal(item);
-        const percentage = item.TotalMaxMarks > 0 ? (item.TotalObtainedMarks / item.TotalMaxMarks) * 100 : 0;
+        const percentage = totalMaxMarks > 0 ? (totalObtainedMarks / totalMaxMarks) * 100 : 0;
         const colorFn = internal ? getInternalColor : getColor;
         const scoreColor = colorFn(percentage);
 
         // Find course title from attendanceData
-        let courseTitle = '';
-        if (attendanceData && attendanceData.length > 0) {
-            const match = attendanceData.find(a => a.courseCode === item.CourseCode);
-            if (match && match.courseTitle) courseTitle = match.courseTitle;
+        let courseTitle = item.courseTitle || item.CourseTitle || '';
+        if (!courseTitle && attendanceData && attendanceData.length > 0) {
+            const match = attendanceData.find(a => (a.courseCode || a.CourseCode || '').trim() === courseCode);
+            if (match && (match.courseTitle || match.CourseTitle)) {
+                courseTitle = match.courseTitle || match.CourseTitle;
+            }
         }
 
         // Find credit & faculty from courseInfoMap
-        const info = courseInfoMap[item.CourseCode] || {};
+        const info = courseInfoMap[courseCode] || {};
         const facultyUrl = convertFacultyNameToUrl(info.faculty);
         const facultyLink = info.faculty
             ? `<a href="${facultyUrl}" target="_blank" style="color:#64b5f6;text-decoration:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">${info.faculty}</a>`
@@ -2746,7 +2795,7 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         const isFiftyFifty = isFiftyFiftyCourse(item);
         const internalCap = isFiftyFifty ? 50 : 60;
         const externalWeight = isFiftyFifty ? 50 : 40;
-        const codeUpper = item.CourseCode.trim().toUpperCase();
+        const codeUpper = courseCode.toUpperCase();
         const categoryLabel = codeUpper.endsWith('P') ? 'Project Based'
             : codeUpper.endsWith('J') ? 'Joint Course'
             : codeUpper.endsWith('L') ? 'Practical'
@@ -2756,7 +2805,7 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         if (internal) {
             gradeHtml = '<div style="color:#aaa;font-size:0.85em;margin-top:6px;">Fully Internal – no external exam</div>';
         } else {
-            const internalObtained = Math.min(item.TotalObtainedMarks, internalCap);
+            const internalObtained = Math.min(totalObtainedMarks, internalCap);
             gradeHtml = `
                 <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:0.82em;">
                     <thead>
@@ -2832,12 +2881,12 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         courseInfo.innerHTML = `
             <div style="max-width:75%;">
                 <h2 style="margin: 0; font-size: 1.1em; font-weight: 600;">
-                    ${item.CourseCode}${courseTitle ? ` - ${courseTitle}` : ''}
+                    ${courseCode}${courseTitle ? ` - ${courseTitle}` : ''}
                 </h2>
-                <p style="margin: 2px 0; opacity: 0.8; font-size: 0.9em;">${item.CourseType}${internal ? ' <span style="font-size:0.8em;color:#FBC02D;">(Internal)</span>' : ''}</p>
+                <p style="margin: 2px 0; opacity: 0.8; font-size: 0.9em;">${courseType}${internal ? ' <span style="font-size:0.8em;color:#FBC02D;">(Internal)</span>' : ''}</p>
             </div>
             <div style="text-align: right; font-size: 1em; font-weight: bold; color: ${scoreColor}; padding-right:30px;">
-                ${item.TotalObtainedMarks} / ${item.TotalMaxMarks}
+                ${totalObtainedMarks} / ${totalMaxMarks}
             </div>
         `;
 
@@ -2865,10 +2914,14 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
         componentsWrapper.style.flexWrap = 'wrap';
         componentsWrapper.style.gap = '8px';
 
-        if (item.Components && item.Components.length > 0) {
-            item.Components.forEach(comp => {
-                const isAbsent = comp.ObtainedMarks === 'Absent';
-                const compPct = !isAbsent && comp.MaxMarks > 0 ? (comp.ObtainedMarks / comp.MaxMarks) * 100 : 0;
+        const components = item.Components ?? item.components ?? item.assessments ?? [];
+        if (components && components.length > 0) {
+            components.forEach(comp => {
+                const compName = comp.ComponentName ?? comp.componentName ?? comp.name ?? '';
+                const compObtained = comp.ObtainedMarks ?? comp.obtainedMarks ?? comp.obtained ?? 0;
+                const compMax = Number(comp.MaxMarks ?? comp.maxMarks ?? comp.max ?? 0);
+                const isAbsent = compObtained === 'Absent';
+                const compPct = !isAbsent && compMax > 0 ? (Number(compObtained) / compMax) * 100 : 0;
                 const chip = document.createElement('span');
                 chip.style.cssText = `
                     background: ${isAbsent ? '#4a2020' : colorFn(compPct)};
@@ -2878,7 +2931,7 @@ function formatMarksTable(marksData, container, attendanceData, courseData) {
                     font-size: 0.85em;
                     font-weight: 500;
                 `;
-                chip.innerHTML = `${comp.ComponentName}: ${isAbsent ? 'Absent' : comp.ObtainedMarks}/${comp.MaxMarks}`;
+                chip.innerHTML = `${compName}: ${isAbsent ? 'Absent' : compObtained}/${compMax}`;
                 componentsWrapper.appendChild(chip);
             });
         }
@@ -3240,6 +3293,7 @@ async function backgroundFetchAllData(currentNetId, titleElement, previousAttend
     
     let batch = null;
     let courseRegResult = null;
+    let hadPartialFailure = false;
 
     // Step 1: Course Registration (independent)
     try {
@@ -3254,6 +3308,7 @@ async function backgroundFetchAllData(currentNetId, titleElement, previousAttend
         }
         window.UnfuglyLog.info('SCRP_01', `[Unfugly Speed] Fetching and parsing Course Registration took ${(performance.now() - regStartTime).toFixed(2)} ms.`);
     } catch (regError) {
+        hadPartialFailure = true;
         window.UnfuglyLog.error('SCRP_01', `backgroundFetchAllData: Course Registration failed (will use cache): ${regError.message}`);
         // Fall back to cached course/profile data
         const cachedEntry = existingData?.[storageKey];
@@ -3305,6 +3360,7 @@ async function backgroundFetchAllData(currentNetId, titleElement, previousAttend
             fetchedData.timetableJSON = existingData?.[storageKey]?.timetableJSON ?? null;
         }
     } catch (ttError) {
+        hadPartialFailure = true;
         window.UnfuglyLog.error('SCRP_02', `backgroundFetchAllData: Timetable fetch failed (will use cache): ${ttError.message}`);
         fetchedData.timetableJSON = existingData?.[storageKey]?.timetableJSON ?? null;
     }
@@ -3318,9 +3374,40 @@ async function backgroundFetchAllData(currentNetId, titleElement, previousAttend
         fetchedData.marksData = attendanceDataResult.marksData;
         window.UnfuglyLog.info('SCRP_01', `[Unfugly Speed] Fetching Attendance and Marks natively took ${(performance.now() - attStartTime).toFixed(2)} ms.`);
     } catch (attError) {
-        window.UnfuglyLog.error('SCRP_01', `backgroundFetchAllData: Attendance/Marks fetch failed (will use cache): ${attError.message}`);
-        fetchedData.attendanceData = existingData?.[storageKey]?.attendanceData ?? null;
-        fetchedData.marksData = existingData?.[storageKey]?.marksData ?? null;
+        let spFallbackOk = false;
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+            try {
+                const spRes = await new Promise((resolve) => {
+                    chrome.runtime.sendMessage({ action: 'sync_sp_from_academia', netId: currentNetId }, (res) => {
+                        if (chrome.runtime.lastError) return resolve(null);
+                        resolve(res);
+                    });
+                });
+                if (spRes && spRes.success) {
+                    const updatedCache = await chrome.storage.local.get(storageKey);
+                    fetchedData.attendanceData = updatedCache?.[storageKey]?.attendanceData ?? existingData?.[storageKey]?.attendanceData ?? null;
+                    fetchedData.marksData = updatedCache?.[storageKey]?.marksData ?? existingData?.[storageKey]?.marksData ?? null;
+                    spFallbackOk = Boolean(fetchedData.attendanceData || fetchedData.marksData);
+                }
+            } catch (_) {}
+        }
+
+        if (spFallbackOk) {
+            window.UnfuglyLog.info('SCRP_01', `backgroundFetchAllData: My_Attendance unavailable (${attError.message}); refreshed Attendance/Marks via SP fallback.`);
+        } else {
+            fetchedData.attendanceData = existingData?.[storageKey]?.attendanceData ?? null;
+            fetchedData.marksData = existingData?.[storageKey]?.marksData ?? null;
+            const hasCachedAttOrMarks = Boolean(
+                (Array.isArray(fetchedData.attendanceData) && fetchedData.attendanceData.length > 0) ||
+                (Array.isArray(fetchedData.marksData) && fetchedData.marksData.length > 0)
+            );
+            if (!hasCachedAttOrMarks || !String(attError.message).includes('403')) {
+                hadPartialFailure = true;
+                window.UnfuglyLog.error('SCRP_01', `backgroundFetchAllData: Attendance/Marks fetch failed (will use cache): ${attError.message}`);
+            } else {
+                window.UnfuglyLog.info('SCRP_01', `backgroundFetchAllData: My_Attendance returned 403; using existing SP/cached Attendance & Marks.`);
+            }
+        }
     }
 
     // Step 4: Profile photo & Edited Slots sync
@@ -3430,13 +3517,19 @@ async function backgroundFetchAllData(currentNetId, titleElement, previousAttend
         renderProfilePanel(fetchedData.profileData, appWrapper, dayOrder);
         renderAccordionPanels(fetchedData, previousAttendanceData, appWrapper, currentNetId);
         if (typeof loadEdits === 'function') { loadEdits(); }
-        displayInfoMessage("All new data fetched and displayed!", 3000, 'success');
+        if (hadPartialFailure) {
+            displayInfoMessage("Some live data failed to refresh; showing cached data.", 4000, 'error');
+        } else {
+            displayInfoMessage("All new data fetched and displayed!", 3000, 'success');
+        }
     } catch (renderError) {
         window.UnfuglyLog.error('SYS_01', `backgroundFetchAllData: Render failed: ${renderError.message}`);
         displayInfoMessage("Some data could not be loaded. Showing cached data.", 4000, 'error');
+    } finally {
+        const preloader = document.getElementById('preloader');
+        if (preloader) preloader.style.display = 'none';
+        window.isFetchingInBackground = false;
     }
-
-    window.isFetchingInBackground = false;
 }
 
 // Modify the existing function to dull out other days
@@ -3590,6 +3683,10 @@ function handleCurrentPage() {
         handleAcademicPlannerPage();
     }
 
+    if (window.UnfuglyPolling && typeof window.UnfuglyPolling.handleRoute === 'function') {
+        window.UnfuglyPolling.handleRoute(hash);
+    }
+
 }
 
 //Event Listeners
@@ -3643,6 +3740,72 @@ if (document.body) {
     });
 }
 
+function isAcademiaAuthenticatedView() {
+    const hash = window.location.hash || '';
+    return (
+        hash.includes('#WELCOME') ||
+        hash.includes('#Page:') ||
+        Boolean(
+            document.getElementById('unfuglyAppWrapper') ||
+            document.getElementById('zc-viewcontainer_WELCOME') ||
+            document.getElementById('zc-account-settings')
+        )
+    );
+}
+
+function isAcademiaLoginScreen() {
+    if (isAcademiaAuthenticatedView()) return false;
+    // Academia renders its Zoho sign-in view directly on `/` with no `/login` route
+    return true;
+}
+
+function maybeHydrateAcademiaSession() {
+    if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
+
+    if (isAcademiaAuthenticatedView()) {
+        sessionStorage.removeItem('unfugly_acad_hydrated');
+        if (!window.__unfuglyAcadCookiesSynced) {
+            window.__unfuglyAcadCookiesSynced = true;
+            chrome.runtime.sendMessage({ action: 'get_academia_cookies' }, () => {});
+        }
+        return;
+    }
+
+    if (isAcademiaLoginScreen() && sessionStorage.getItem('unfugly_acad_hydrated') !== '1') {
+        chrome.runtime.sendMessage({ action: 'hydrate_academia_cookies' }, (res) => {
+            if (chrome.runtime.lastError) return;
+            // Only reload if cookies were actually missing and newly hydrated into the jar
+            if (res && res.success && !res.alreadyPresent && res.count > 0) {
+                sessionStorage.setItem('unfugly_acad_hydrated', '1');
+                window.location.href = 'https://academia.srmist.edu.in/';
+            }
+        });
+    }
+}
+
+// Listen for announced Academia session cookie jars from background/SP inline login
+if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName !== 'local') return;
+        const nextSession = changes.unfuglyAcadSession?.newValue;
+        if (nextSession && Array.isArray(nextSession.cookies) && nextSession.cookies.length > 0) {
+            if (!isAcademiaAuthenticatedView() && sessionStorage.getItem('unfugly_acad_hydrated') !== '1') {
+                chrome.runtime.sendMessage(
+                    { action: 'hydrate_academia_cookies', cookies: nextSession.cookies },
+                    (res) => {
+                        if (chrome.runtime.lastError) return;
+                        if (res && res.success && res.count > 0) {
+                            sessionStorage.setItem('unfugly_acad_hydrated', '1');
+                            window.location.href = 'https://academia.srmist.edu.in/';
+                        }
+                    }
+                );
+            }
+        }
+    });
+}
+
+maybeHydrateAcademiaSession();
 checkVersion();
 handleCurrentPage(); // Initial call to set up the page correctly
 

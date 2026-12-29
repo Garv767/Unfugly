@@ -20,12 +20,18 @@ async function checkVersion() {
             const currentPart = currentParts[i] || 0;
             const latestPart = latestParts[i] || 0;
             if (currentPart < latestPart) {
-                chrome.runtime.sendMessage({ action: 'trigger_update' });
-                const toast = document.createElement('div');
-                toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#1e1e1e;color:#fff;border:1px solid #ef4444;padding:12px 18px;border-radius:8px;z-index:999999;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,0.5);';
-                toast.textContent = `A new Unfugly version (${latestVersion}) is available, updating...`;
-                (document.body || document.documentElement).appendChild(toast);
-                setTimeout(() => toast.remove(), 5000);
+                chrome.runtime.sendMessage({ action: 'trigger_update' }, (res) => {
+                    const msg = (chrome.runtime.lastError || res?.status === 'update_available')
+                        ? `Unfugly updated to v${latestVersion}. Refresh to apply.`
+                        : `Unfugly v${latestVersion} is available. Refresh after update.`;
+                    const toast = document.createElement('div');
+                    toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#1e1e1e;color:#e2e8f0;border:1px solid #334155;padding:10px 14px;border-radius:10px;z-index:999999;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,0.55);';
+                    toast.innerHTML = `<span>${msg}</span><button type="button" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Refresh</button><button type="button" style="background:transparent;color:#94a3b8;border:none;font-size:13px;font-weight:700;cursor:pointer;">X</button>`;
+                    const [reloadBtn, closeBtn] = toast.querySelectorAll('button');
+                    reloadBtn.onclick = () => window.location.reload();
+                    closeBtn.onclick = () => toast.remove();
+                    (document.body || document.documentElement).appendChild(toast);
+                });
                 return;
             }
             if (currentPart > latestPart) return;
@@ -239,7 +245,7 @@ function setupPinnedSidebar() {
     'listId12',   // Exam Revaluation Result
     'listId3',    // Circulars
     'listId5',    // Summer Term Registration
-    'listId137',  // Subject Registration
+    'listId137',  // Student Feedback / Subject Registration (varies by batch)
     'listId119',  // Feedback
     'listId22',   // Online Elective Registration
     'listId42',   // Exam HallTicket
@@ -3018,70 +3024,87 @@ function setupScreenshotDashboardHandlers(container, netId, isOlderBatch, reRend
             }
 
             if (response.needsLogin) {
-                const overlay = container.querySelector('#unfugly-tt-sync-overlay');
-                if (overlay) {
-                    const defaultEmail = (netId && netId !== 'student') ? `${netId}@srmist.edu.in` : '';
-                    overlay.innerHTML = `
-                        <div style="background:#181a24;border:1px solid #2e344d;border-radius:12px;padding:18px 22px;width:320px;max-width:90%;box-shadow:0 8px 28px rgba(0,0,0,0.65);text-align:left;">
-                            <div style="font-size:14px;font-weight:700;color:#ffffff;margin-bottom:4px;">Sign in to SRM Academia</div>
-                            <div style="font-size:11.5px;color:#94a3b8;margin-bottom:12px;">Enter your Academia credentials to sync your timetable inline.</div>
-                            <input type="text" id="unfugly-acad-email" value="${defaultEmail}" readonly disabled title="Locked to your logged-in SP NetID" style="width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:8px;border-radius:6px;border:1px solid #2c2c2c;background:#1f1f1f;color:#94a3b8;font-size:12px;outline:none;cursor:not-allowed;">
-                            <input type="password" id="unfugly-acad-pass" placeholder="Academia Password" style="width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#ffffff;font-size:12px;outline:none;">
-                            <div id="unfugly-acad-err" style="display:none;color:#ef4444;font-size:11.5px;margin-bottom:8px;"></div>
-                            <button type="button" id="unfugly-acad-login-submit" style="width:100%;background:#1E88E5;border:none;color:#ffffff;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;">Login &amp; Sync Timetable</button>
-                        </div>
-                    `;
+                let overlay = container.querySelector('#unfugly-tt-sync-overlay');
+                let isTempModal = false;
+                if (!overlay) {
+                    const existingModal = document.getElementById('unfugly-acad-reauth-modal');
+                    if (existingModal) existingModal.remove();
+                    overlay = document.createElement('div');
+                    overlay.id = 'unfugly-acad-reauth-modal';
+                    overlay.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.68);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                    document.body.appendChild(overlay);
+                    isTempModal = true;
+                }
 
-                    const submitLoginBtn = overlay.querySelector('#unfugly-acad-login-submit');
-                    const emailInput = overlay.querySelector('#unfugly-acad-email');
-                    const passInput = overlay.querySelector('#unfugly-acad-pass');
-                    const errBox = overlay.querySelector('#unfugly-acad-err');
+                const defaultEmail = (netId && netId !== 'student') ? `${netId}@srmist.edu.in` : '';
+                overlay.innerHTML = `
+                    <div style="position:relative;background:#181a24;border:1px solid #2e344d;border-radius:12px;padding:18px 22px;width:320px;max-width:90%;box-shadow:0 8px 28px rgba(0,0,0,0.65);text-align:left;">
+                        ${isTempModal ? `<button type="button" id="unfugly-acad-modal-close" aria-label="Close" style="position:absolute;top:10px;right:12px;background:transparent;border:none;color:#94a3b8;font-size:18px;line-height:1;cursor:pointer;">&times;</button>` : ''}
+                        <div style="font-size:14px;font-weight:700;color:#ffffff;margin-bottom:4px;">Sign in to SRM Academia</div>
+                        <div style="font-size:11.5px;color:#94a3b8;margin-bottom:12px;">Enter your Academia credentials to sync your timetable inline.</div>
+                        <input type="text" id="unfugly-acad-email" value="${defaultEmail}" readonly disabled title="Locked to your logged-in SP NetID" style="width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:8px;border-radius:6px;border:1px solid #2c2c2c;background:#1f1f1f;color:#94a3b8;font-size:12px;outline:none;cursor:not-allowed;">
+                        <input type="password" id="unfugly-acad-pass" placeholder="Academia Password" style="width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#ffffff;font-size:12px;outline:none;">
+                        <div id="unfugly-acad-err" style="display:none;color:#ef4444;font-size:11.5px;margin-bottom:8px;"></div>
+                        <button type="button" id="unfugly-acad-login-submit" style="width:100%;background:#1E88E5;border:none;color:#ffffff;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;">Login &amp; Sync Timetable</button>
+                    </div>
+                `;
 
-                    submitLoginBtn.onclick = (ev) => {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        const emailVal = emailInput.value.trim();
-                        const passVal = passInput.value;
-                        if (!emailVal || !passVal) {
-                            errBox.textContent = 'Please enter your Academia password.';
+                if (isTempModal) {
+                    const closeBtn = overlay.querySelector('#unfugly-acad-modal-close');
+                    if (closeBtn) closeBtn.onclick = () => overlay.remove();
+                    overlay.onclick = (ev) => { if (ev.target === overlay) overlay.remove(); };
+                }
+
+                const submitLoginBtn = overlay.querySelector('#unfugly-acad-login-submit');
+                const emailInput = overlay.querySelector('#unfugly-acad-email');
+                const passInput = overlay.querySelector('#unfugly-acad-pass');
+                const errBox = overlay.querySelector('#unfugly-acad-err');
+
+                submitLoginBtn.onclick = (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const emailVal = emailInput.value.trim();
+                    const passVal = passInput.value;
+                    if (!emailVal || !passVal) {
+                        errBox.textContent = 'Please enter your Academia password.';
+                        errBox.style.display = 'block';
+                        return;
+                    }
+                    errBox.style.display = 'none';
+                    submitLoginBtn.disabled = true;
+                    submitLoginBtn.textContent = 'Signing in & Syncing...';
+
+                    chrome.runtime.sendMessage({
+                        action: 'login_and_sync_academia',
+                        netId: netId,
+                        regNo: resolveCurrentRegNo(),
+                        email: emailVal,
+                        password: passVal
+                    }, (loginRes) => {
+                        submitLoginBtn.disabled = false;
+                        submitLoginBtn.textContent = 'Login & Sync Timetable';
+
+                        if (chrome.runtime.lastError || !loginRes) {
+                            errBox.textContent = 'Service worker error. Please try again.';
                             errBox.style.display = 'block';
                             return;
                         }
-                        errBox.style.display = 'none';
-                        submitLoginBtn.disabled = true;
-                        submitLoginBtn.textContent = 'Signing in & Syncing...';
+                        if (!loginRes.success) {
+                            errBox.textContent = loginRes.error || 'Academia login failed.';
+                            errBox.style.display = 'block';
+                            return;
+                        }
 
-                        chrome.runtime.sendMessage({
-                            action: 'login_and_sync_academia',
-                            netId: netId,
-                            regNo: resolveCurrentRegNo(),
-                            email: emailVal,
-                            password: passVal
-                        }, (loginRes) => {
-                            submitLoginBtn.disabled = false;
-                            submitLoginBtn.textContent = 'Login & Sync Timetable';
+                        if (!saveParsedAcademiaAndRender(loginRes)) {
+                            errBox.textContent = 'Logged in, but could not parse Academia timetable.';
+                            errBox.style.display = 'block';
+                            return;
+                        }
 
-                            if (chrome.runtime.lastError || !loginRes) {
-                                errBox.textContent = 'Service worker error. Please try again.';
-                                errBox.style.display = 'block';
-                                return;
-                            }
-                            if (!loginRes.success) {
-                                errBox.textContent = loginRes.error || 'Academia login failed.';
-                                errBox.style.display = 'block';
-                                return;
-                            }
-
-                            if (!saveParsedAcademiaAndRender(loginRes)) {
-                                errBox.textContent = 'Logged in, but could not parse Academia timetable.';
-                                errBox.style.display = 'block';
-                                return;
-                            }
-
-                            renderSpUnfugliedDashboard(container, netId);
-                        });
-                    };
-                }
+                        if (isTempModal) overlay.remove();
+                        renderSpUnfugliedDashboard(container, netId);
+                    });
+                };
                 return;
             }
 
@@ -3096,6 +3119,19 @@ function setupScreenshotDashboardHandlers(container, netId, isOlderBatch, reRend
             }
 
             renderSpUnfugliedDashboard(container, netId);
+            const refreshedBtn = container.querySelector('#unfugly-btn-sync-academia');
+            if (refreshedBtn) {
+                refreshedBtn.innerHTML = '<span>Synced</span>';
+                refreshedBtn.style.borderColor = 'rgba(16,185,129,0.5)';
+                refreshedBtn.style.color = '#34d399';
+                setTimeout(() => {
+                    if (document.contains(refreshedBtn)) {
+                        refreshedBtn.innerHTML = '<span>+ Sync Academia</span>';
+                        refreshedBtn.style.borderColor = '';
+                        refreshedBtn.style.color = '';
+                    }
+                }, 2500);
+            }
         });
     };
 
