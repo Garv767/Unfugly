@@ -44,6 +44,13 @@ export default function ReportIssueModal() {
     const onRejection = (e: PromiseRejectionEvent) => push(`Unhandled rejection: ${String(e.reason?.message || e.reason)}`);
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname === '/report' ||
+        new URLSearchParams(window.location.search).get('report') === '1')
+    ) {
+      setIsOpen(true);
+    }
     return () => {
       window.removeEventListener('error', onError);
       window.removeEventListener('unhandledrejection', onRejection);

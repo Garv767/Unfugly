@@ -28,7 +28,7 @@ const MobileTutorial = dynamic(() => import('@/components/MobileTutorial'), { ss
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isDesktop = useIsDesktop();
-  const isChromeHidden = pathname === '/login' || pathname === '/extension/changelog';
+  const isChromeHidden = pathname === '/login' || pathname === '/extension/changelog' || pathname === '/report';
 
   if (isChromeHidden) {
     return (
