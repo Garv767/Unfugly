@@ -30,6 +30,14 @@ const UnfuglyLog = {
   error: (code, message, ...args) => log('ERROR', code, message, ...args)
 };
 
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === 'update') {
+    chrome.tabs.create({
+      url: 'https://unfugly.app/extension/changelog'
+    });
+  }
+});
+
 chrome.runtime.onUpdateAvailable.addListener(() => {
   chrome.runtime.reload();
 });
