@@ -2,6 +2,86 @@
 // Content script for Student Portal (sp.srmist.edu.in) to add inline attendance margin
 
 /**
+ * Displays an informational message as a toast notification (1:1 copy of Academia's displayInfoMessage).
+ * @param {string} message The message to display.
+ * @param {number} duration The duration in milliseconds for the message to be displayed.
+ * @param {string} type The type of message ('info', 'success', 'error', 'critical').
+ */
+function displayInfoMessage(message, duration = 3000, type = 'info') {
+    const parent = document.body || document.documentElement;
+    if (!parent) return;
+
+    const msgContainer = document.getElementById('unfugly-msg-container') || document.createElement('div');
+    msgContainer.id = 'unfugly-msg-container';
+    msgContainer.style.cssText = `
+        position: fixed;
+        display: flex;
+        justify-content: center;
+        width: auto;
+        bottom: 50px;
+        left: 50%;
+        flex-direction: column;
+        pointer-events: none;
+        z-index: 999999;
+    `;
+    const infoBox = document.createElement('div');
+    infoBox.className = 'unfugly-info-box';
+    infoBox.style.cssText = `
+        transform: translateX(-50%);
+        padding: 15px 25px;
+        border-radius: 8px;
+        color: white;
+        font-size: 16px;
+        font-family: Arial, sans-serif;
+        justify-content: center;
+        text-align: center;
+        pointer-events: auto;
+        z-index: 1000;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        opacity: 0;
+    `;
+
+    switch (type) {
+        case 'error':
+            infoBox.style.backgroundColor = '#E57373';
+            break;
+        case 'success':
+            infoBox.style.backgroundColor = '#81C784';
+            break;
+        case 'info':
+        default:
+            infoBox.style.backgroundColor = '#337ab7';
+            break;
+        case 'critical':
+            infoBox.style.backgroundColor = '#FBC02D';
+            break;
+    }
+
+    infoBox.textContent = message;
+    if (!msgContainer.parentNode) {
+        parent.appendChild(msgContainer);
+    }
+    msgContainer.appendChild(infoBox);
+
+    setTimeout(() => {
+        infoBox.style.opacity = '1';
+        infoBox.style.transform = 'translate(-50%, -10px)';
+    }, 10);
+
+    setTimeout(() => {
+        infoBox.style.opacity = '0';
+        infoBox.style.transform = 'translate(-50%, 0)';
+        setTimeout(() => {
+            if (infoBox.parentNode) {
+                infoBox.parentNode.removeChild(infoBox);
+            }
+        }, 500);
+    }, duration);
+}
+window.displayInfoMessage = displayInfoMessage;
+
+/**
  * Fetches the latest version number from remote and compares it with the extension's current version.
  * Triggers background update check and shows a toast if a newer version is available.
  */
@@ -22,15 +102,9 @@ async function checkVersion() {
             if (currentPart < latestPart) {
                 chrome.runtime.sendMessage({ action: 'trigger_update' }, (res) => {
                     const msg = (chrome.runtime.lastError || res?.status === 'update_available')
-                        ? `Unfugly updated to v${latestVersion}. Refresh to apply.`
-                        : `Unfugly v${latestVersion} is available. Refresh after update.`;
-                    const toast = document.createElement('div');
-                    toast.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#1e1e1e;color:#e2e8f0;border:1px solid #334155;padding:10px 14px;border-radius:10px;z-index:999999;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,0.55);';
-                    toast.innerHTML = `<span>${msg}</span><button type="button" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Refresh</button><button type="button" style="background:transparent;color:#94a3b8;border:none;font-size:13px;font-weight:700;cursor:pointer;">X</button>`;
-                    const [reloadBtn, closeBtn] = toast.querySelectorAll('button');
-                    reloadBtn.onclick = () => window.location.reload();
-                    closeBtn.onclick = () => toast.remove();
-                    (document.body || document.documentElement).appendChild(toast);
+                        ? `Unfugly updated to v${latestVersion}. Please refresh the page.`
+                        : `Unfugly v${latestVersion} available, updating...`;
+                    displayInfoMessage(msg, 8000, 'critical');
                 });
                 return;
             }
@@ -2190,7 +2264,7 @@ async function fetchSpInternalMarksDataNatively() {
 // Unfuglied SP Dashboard Renderer (Unified camelCase Schema)
 // ---------------------------------------------------------------------
 
-async function renderSpUnfugliedDashboard(container, netId) {
+async function renderSpUnfugliedDashboard(container, netId, options = {}) {
     const dataKey = `unfuglyData_${netId}`;
     let studentData = {};
     try {
@@ -2315,9 +2389,16 @@ async function renderSpUnfugliedDashboard(container, netId) {
 
     renderFullView();
 
+    if (options.skipFetch) return;
+
     clearTimeout(unfuglyRenderTimeout);
     unfuglyRenderTimeout = setTimeout(async () => {
         let hasNewData = false;
+        const failedParts = [];
+        let acadNeedsLogin = false;
+        let acadWrongUserMsg = '';
+
+        displayInfoMessage('Fetching latest data from SRM portal...', 4000, 'info');
 
         const [fetchedTt, fetchedAttRes, fetchedMarksRes] = await Promise.all([
             fetchSpTimetableDataNatively(),
@@ -2340,36 +2421,54 @@ async function renderSpUnfugliedDashboard(container, netId) {
             timetable = fetchedTt.timetable;
             courses = Object.assign({}, courses, fetchedTt.courses || {});
             hasNewData = true;
+        } else if (!isOlderBatch) {
+            failedParts.push('Timetable');
         }
 
         if (fetchedAttRes && fetchedAttRes.attendanceData?.length) {
             attendanceData = fetchedAttRes.attendanceData;
             mergeTitlesIntoCourses(fetchedAttRes.courseTitles);
             hasNewData = true;
+        } else {
+            failedParts.push('Attendance');
         }
 
         if (fetchedMarksRes && fetchedMarksRes.marksData?.length) {
             marksData = fetchedMarksRes.marksData;
             mergeTitlesIntoCourses(fetchedMarksRes.courseTitles);
             hasNewData = true;
+        } else {
+            failedParts.push('Marks');
         }
 
-        // On successive loads, silently refetch Academia timetable for <2030 batches
-        if (isOlderBatch && hasSyncedTtCourses) {
+        // For <2030 batches, fetch Academia timetable if logged in (and update DB)
+        if (isOlderBatch) {
             await new Promise((resolve) => {
                 chrome.runtime.sendMessage({
                     action: 'sync_academia_timetable',
                     netId: netId,
                     regNo: resolveCurrentRegNo()
                 }, (acadRes) => {
-                    if (!chrome.runtime.lastError && acadRes && acadRes.success) {
-                        const parsed = parseAcademiaSyncPayloadsExternal(acadRes.courseRegRaw, acadRes.unifiedTtRaw);
-                        if (parsed) {
-                            timetable = parsed.timetable;
-                            courses = Object.assign({}, courses, parsed.courses);
-                            studentData.academiaTimetableSynced = true;
-                            hasNewData = true;
+                    if (!chrome.runtime.lastError && acadRes) {
+                        if (acadRes.success) {
+                            const parsed = parseAcademiaSyncPayloadsExternal(acadRes.courseRegRaw, acadRes.unifiedTtRaw);
+                            if (parsed) {
+                                timetable = parsed.timetable;
+                                courses = Object.assign({}, courses, parsed.courses);
+                                studentData.academiaTimetableSynced = true;
+                                hasNewData = true;
+                            } else {
+                                failedParts.push('Timetable');
+                            }
+                        } else if (acadRes.wrongUser && acadRes.error) {
+                            acadWrongUserMsg = acadRes.error;
+                        } else if (acadRes.needsLogin) {
+                            acadNeedsLogin = true;
+                        } else {
+                            failedParts.push('Timetable');
                         }
+                    } else if (hasSyncedTtCourses) {
+                        failedParts.push('Timetable');
                     }
                     resolve();
                 });
@@ -2412,6 +2511,20 @@ async function renderSpUnfugliedDashboard(container, netId) {
                 }
             } catch (_) {}
             renderFullView();
+        }
+
+        if (failedParts.length === 0) {
+            if (acadWrongUserMsg) {
+                displayInfoMessage(acadWrongUserMsg, 6000, 'critical');
+            } else if (acadNeedsLogin && hasSyncedTtCourses) {
+                displayInfoMessage('Attendance & marks updated. Sign in to Academia to refresh timetable.', 4500, 'critical');
+            } else {
+                displayInfoMessage('All new data fetched and displayed!', 3000, 'success');
+            }
+        } else if (!hasNewData && failedParts.length >= 2) {
+            displayInfoMessage('Failed to fetch portal data. Your session may have expired.', 5000, 'error');
+        } else {
+            displayInfoMessage(`Could not fetch ${failedParts.join(', ')}. Showing cached data.`, 5000, 'error');
         }
     }, 80);
 }
@@ -3019,7 +3132,7 @@ function setupScreenshotDashboardHandlers(container, netId, isOlderBatch, reRend
             btnEl.innerHTML = defaultHtml;
 
             if (chrome.runtime.lastError || !response) {
-                alert('Could not reach extension service worker. Please reload the extension and try again.');
+                displayInfoMessage('Could not reach extension service worker. Please reload the extension and try again.', 5000, 'error');
                 return;
             }
 
@@ -3102,23 +3215,26 @@ function setupScreenshotDashboardHandlers(container, netId, isOlderBatch, reRend
                         }
 
                         if (isTempModal) overlay.remove();
-                        renderSpUnfugliedDashboard(container, netId);
+                        displayInfoMessage('Timetable synced from Academia!', 3000, 'success');
+                        renderSpUnfugliedDashboard(container, netId, { skipFetch: true });
                     });
                 };
                 return;
             }
 
             if (!response.success) {
-                alert('Academia sync failed: ' + (response.error || 'Unknown error'));
+                displayInfoMessage('Academia sync failed: ' + (response.error || 'Unknown error'), 5000, 'error');
                 return;
             }
 
             if (!saveParsedAcademiaAndRender(response)) {
-                alert('Could not parse Academia timetable.');
+                displayInfoMessage('Could not parse Academia timetable.', 5000, 'error');
                 return;
             }
 
-            renderSpUnfugliedDashboard(container, netId);
+            displayInfoMessage('Timetable synced from Academia!', 3000, 'success');
+
+            renderSpUnfugliedDashboard(container, netId, { skipFetch: true });
             const refreshedBtn = container.querySelector('#unfugly-btn-sync-academia');
             if (refreshedBtn) {
                 refreshedBtn.innerHTML = '<span>Synced</span>';
