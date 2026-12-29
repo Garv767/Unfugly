@@ -40,13 +40,28 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.tabs.create({ url: 'https://unfugly.app' });
     });
 
-    document.getElementById('open-convoy')?.addEventListener('click', (e) => {
+    document.getElementById('open-ecurricula')?.addEventListener('click', (e) => {
         e.preventDefault();
-        chrome.tabs.create({ url: 'https://convoy.unfugly.app' });
+        chrome.tabs.create({ url: 'https://dld.srmist.edu.in/ktretecurricula/' });
     });
 
     document.getElementById('open-whatsapp')?.addEventListener('click', (e) => {
         e.preventDefault();
         chrome.tabs.create({ url: 'https://chat.whatsapp.com/GlmnZ3g0Zb8IXFTa3tOImT' });
+    });
+
+    document.getElementById('open-changelog')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        chrome.tabs.create({ url: 'https://unfugly.app/extension/changelog' });
+    });
+
+    document.getElementById('open-report')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        chrome.tabs.create({ url: 'https://unfugly.app/report' });
+    });
+
+    document.getElementById('open-rate')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        chrome.tabs.create({ url: 'https://chromewebstore.google.com/detail/lfjlfkbcnoioefacgcjanjdiodphnoce/reviews' });
     });
 });
