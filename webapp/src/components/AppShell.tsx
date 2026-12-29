@@ -28,10 +28,15 @@ const MobileTutorial = dynamic(() => import('@/components/MobileTutorial'), { ss
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isDesktop = useIsDesktop();
-  const isLoginPage = pathname === '/login';
+  const isChromeHidden = pathname === '/login' || pathname === '/extension/changelog';
 
-  if (isLoginPage) {
-    return <>{children}</>;
+  if (isChromeHidden) {
+    return (
+      <>
+        {children}
+        <ReportIssueModal />
+      </>
+    );
   }
 
   const activePage = pathname.replace(/^\//, '') || 'dashboard';
