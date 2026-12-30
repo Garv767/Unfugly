@@ -1,3 +1,5 @@
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
+
 /**
  * staffFinder.ts
  * Utility to convert raw faculty names into normalized SRM Staff Finder URLs.
@@ -16,6 +18,7 @@ export function formatFacultyName(facultyName: string | null | undefined): strin
 }
 
 export function convertFacultyNameToUrl(facultyName: string | null | undefined): string | null {
+  if (!FEATURE_FLAGS.staffFinderWebapp) return null;
   if (!facultyName) return null;
   const trimmed = facultyName.trim();
   if (

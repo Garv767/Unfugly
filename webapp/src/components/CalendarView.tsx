@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { UnfuglyLog } from '../utils/logger';
 import { authFetch } from '@/utils/apiClient';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 interface CalendarViewProps {
   profileData?: any;
@@ -409,18 +410,20 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
           <span className="text-[11px] text-gray-400">{formatSemesterLabel(selectedSemester)}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowSyncModal(true)}
-            className="p-2 text-gray-400 hover:text-white rounded-lg bg-[#2a2a2a] border border-[#444] transition-colors cursor-pointer"
-            title="Sync & Download Calendar (.ics)"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-              <line x1="16" x2="16" y1="2" y2="6" />
-              <line x1="8" x2="8" y1="2" y2="6" />
-              <line x1="3" x2="21" y1="10" y2="10" />
-            </svg>
-          </button>
+          {FEATURE_FLAGS.calendarAdvanced && (
+            <button
+              onClick={() => setShowSyncModal(true)}
+              className="p-2 text-gray-400 hover:text-white rounded-lg bg-[#2a2a2a] border border-[#444] transition-colors cursor-pointer"
+              title="Sync & Download Calendar (.ics)"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                <line x1="16" x2="16" y1="2" y2="6" />
+                <line x1="8" x2="8" y1="2" y2="6" />
+                <line x1="3" x2="21" y1="10" y2="10" />
+              </svg>
+            </button>
+          )}
           <button
             onClick={handleRefreshCalendar}
             disabled={refreshing}
@@ -576,19 +579,21 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowSyncModal(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
-                  title="Subscribe to Calendar (WebCal)"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
-                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-                    <line x1="16" x2="16" y1="2" y2="6" />
-                    <line x1="8" x2="8" y1="2" y2="6" />
-                    <line x1="3" x2="21" y1="10" y2="10" />
-                  </svg>
-                  <span>Subscribe to Calendar</span>
-                </button>
+                {FEATURE_FLAGS.calendarAdvanced && (
+                  <button
+                    onClick={() => setShowSyncModal(true)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] hover:bg-[#252525] border border-[#333] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                    title="Subscribe to Calendar (WebCal)"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={copiedFeed ? 'text-emerald-400' : ''}>
+                      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                      <line x1="16" x2="16" y1="2" y2="6" />
+                      <line x1="8" x2="8" y1="2" y2="6" />
+                      <line x1="3" x2="21" y1="10" y2="10" />
+                    </svg>
+                    <span>Subscribe to Calendar</span>
+                  </button>
+                )}
                 <button
                   onClick={handleRefreshCalendar}
                   disabled={refreshing}
@@ -854,7 +859,7 @@ export default function CalendarView({ profileData, onBack }: CalendarViewProps)
       </main>
 
       {/* Sync Calendar & 1-Click Download Modal */}
-      {showSyncModal && (
+      {FEATURE_FLAGS.calendarAdvanced && showSyncModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-[#1e1e1e] border border-[#333] rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
             <div className="flex items-center justify-between pb-3 border-b border-[#333] mb-4">

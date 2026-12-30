@@ -7,6 +7,7 @@ import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 import ThemePicker from '@/components/ThemePicker';
 import { clearLocalSession } from '@/utils/session';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -359,13 +360,15 @@ export default function ProfilePage() {
             <Award className="w-4 h-4 text-gray-400" />
             <span>SGPA & CGPA Calculator</span>
           </button>
-          <button
-            onClick={() => router.push('/exams')}
-            className="flex-1 py-3 px-4 bg-[#2a2a2a] hover:bg-[#333] border border-[#444] text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-gray-400" />
-            <span>Exam Schedule</span>
-          </button>
+          {FEATURE_FLAGS.exams && (
+            <button
+              onClick={() => router.push('/exams')}
+              className="flex-1 py-3 px-4 bg-[#2a2a2a] hover:bg-[#333] border border-[#444] text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-gray-400" />
+              <span>Exam Schedule</span>
+            </button>
+          )}
           <button
             onClick={handleLogout}
             className="py-3 px-5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"

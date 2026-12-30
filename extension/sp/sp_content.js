@@ -1,6 +1,12 @@
 // sp_content.js
 // Content script for Student Portal (sp.srmist.edu.in) to add inline attendance margin
 
+// Feature flags (per docs/ARCHITECTURE.md Section 13.3)
+const SP_FLAGS = {
+    spCaptchaOnnx: false,
+    spCookieProbeAuth: false,
+};
+
 /**
  * Displays an informational message as a toast notification (1:1 copy of Academia's displayInfoMessage).
  * @param {string} message The message to display.
@@ -1111,6 +1117,7 @@ function setupSpCaptchaSolver() {
   }
 
   async function triggerSolve(force = false) {
+    if (!SP_FLAGS.spCaptchaOnnx) return;
     if (isSolving) return;
 
     const { input, img } = findCaptchaElements();

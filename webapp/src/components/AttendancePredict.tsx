@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/utils/apiClient';
 import { useModalFocus } from '@/utils/useModalFocus';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 import {
   OdmlEntry,
   OdmlCategory,
@@ -103,7 +104,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
     const { predictions: results, timetableMissing } = simulateAttendance(attendanceData, {
       leaveStart: startDate,
       leaveEnd: endDate,
-      odml,
+      odml: FEATURE_FLAGS.odmlPredictor ? odml : [],
       calendarData,
       timetable,
       courseData,
@@ -167,6 +168,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
               </div>
 
               {/* Approved OD / ML */}
+              {FEATURE_FLAGS.odmlPredictor && (
               <div className="bg-[#2a2a2a] rounded-xl p-5 mb-6 border border-[#444] shadow-inner">
                 <div className="flex items-center justify-between mb-1">
                   <h4 className="text-sm font-bold text-white">Approved OD / ML</h4>
@@ -236,6 +238,7 @@ export default function AttendancePredict({ attendanceData, courseData, timetabl
                   </ul>
                 )}
               </div>
+              )}
 
               <button onClick={handlePredict} disabled={loading} className={`w-full font-bold py-3.5 rounded-xl transition-all shadow-lg ${loading ? 'bg-[#333] text-gray-400 cursor-not-allowed' : 'bg-gradient-to-r from-brand to-brand-dark text-white hover:from-brand-dark hover:to-[#0d47a1] hover:scale-[1.01]'}`}>
                 {loading ? 'Initializing Calendar...' : 'Simulate Attendance'}

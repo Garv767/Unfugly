@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import ReportIssueModal from '@/components/ReportIssueModal';
 import { useIsDesktop } from '@/utils/useIsDesktop';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 // Same footprint as the real sidebar, so the page does not shift when it loads.
 function SidebarPlaceholder() {
@@ -48,7 +49,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       {isDesktop === false && <BottomNav />}
-      {isDesktop !== null && <MobileTutorial />}
+      {FEATURE_FLAGS.mobileTutorial && isDesktop !== null && <MobileTutorial />}
       <ReportIssueModal />
     </div>
   );

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { UnfuglyLog } from '../utils/logger';
 import { getCachedUserEntry, getCachedAuthProfile } from '../utils/profileStorage';
 import { clearLocalSession } from '@/utils/session';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -196,30 +197,34 @@ export default function BottomNav({ activeTab, onTabChange, calendarData }: Bott
                  <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
                </button>
 
-               <button 
-                 onClick={() => { setIsMenuOpen(false); router.push('/exams'); }} 
-                 className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
-               >
-                 <span className="flex items-center gap-3">
-                   <BookOpen className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
-                   <span>Exam Timetable</span>
-                 </span>
-                 <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
-               </button>
+               {FEATURE_FLAGS.exams && (
+                 <button 
+                   onClick={() => { setIsMenuOpen(false); router.push('/exams'); }} 
+                   className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
+                 >
+                   <span className="flex items-center gap-3">
+                     <BookOpen className="w-4 h-4 text-gray-400" strokeWidth={1.8} />
+                     <span>Exam Timetable</span>
+                   </span>
+                   <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
+                 </button>
+               )}
 
-               <button
-                 onClick={() => {
-                   setIsMenuOpen(false);
-                   window.dispatchEvent(new CustomEvent('unfuglyOpenTutorial'));
-                 }}
-                 className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
-               >
-                 <span className="flex items-center gap-3">
-                   <Sparkles className="w-4 h-4 text-brand-light" strokeWidth={1.8} />
-                   <span>App Tutorial</span>
-                 </span>
-                 <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
-               </button>
+               {FEATURE_FLAGS.mobileTutorial && (
+                 <button
+                   onClick={() => {
+                     setIsMenuOpen(false);
+                     window.dispatchEvent(new CustomEvent('unfuglyOpenTutorial'));
+                   }}
+                   className="w-full text-left px-3 py-2.5 text-xs font-semibold text-gray-200 hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.98]"
+                 >
+                   <span className="flex items-center gap-3">
+                     <Sparkles className="w-4 h-4 text-brand-light" strokeWidth={1.8} />
+                     <span>App Tutorial</span>
+                   </span>
+                   <ChevronRight className="w-3.5 h-3.5 text-gray-500" />
+                 </button>
+               )}
 
                <button
                  onClick={() => { setIsMenuOpen(false); openReportIssue(); }}

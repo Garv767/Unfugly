@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { ChevronLeft, BookOpen, Calendar, Clock, MapPin, Hash, Sparkles, RefreshCw, Download, CalendarClock, Zap } from 'lucide-react';
 import { authFetch } from '@/utils/apiClient';
 import { getCachedUserEntry } from '@/utils/profileStorage';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -43,6 +44,31 @@ function parseExamDate(dateSessionStr?: string): Date | null {
 }
 
 export default function ExamsPage() {
+  const router = useRouter();
+  if (!FEATURE_FLAGS.exams) {
+    return (
+      <main className="min-h-screen bg-[#121212] text-gray-200 flex items-center justify-center p-6">
+        <div className="max-w-sm w-full rounded-2xl bg-[#1b1d24] border border-white/10 p-6 text-center space-y-4">
+          <BookOpen className="w-8 h-8 text-gray-400 mx-auto" />
+          <h1 className="text-lg font-bold text-white">Exams Unavailable</h1>
+          <p className="text-sm text-gray-400">
+            The exam schedule and hall ticket view is currently turned off.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push('/dashboard')}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#1E88E5] hover:bg-[#1976D2] text-white text-sm font-semibold transition-colors cursor-pointer"
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </main>
+    );
+  }
+  return <ExamsPageInner />;
+}
+
+function ExamsPageInner() {
   const router = useRouter();
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [hallTicket, setHallTicket] = useState<any>(null);

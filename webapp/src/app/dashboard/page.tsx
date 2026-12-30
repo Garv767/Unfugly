@@ -10,6 +10,7 @@ import { CalendarRange, LogOut, Rocket, ShieldCheck, RefreshCw, X, Eye, EyeOff, 
 import { authFetch } from '@/utils/apiClient';
 import { useAuthMethods, useAccountNeeds, isSpPasswordRetired } from '@/utils/authMethods';
 import { reconcileOdmlFromServer } from '@/utils/odml';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 import { getCachedUserEntry, getTutorialState, notifyProfileUpdated } from '@/utils/profileStorage';
 import { clearLocalSession } from '@/utils/session';
 
@@ -136,7 +137,9 @@ export default function Dashboard() {
       setData(cachedData);
       setLoading(false);
       // Adopt the server's OD/ML list (or re-push local edits it has not seen yet).
-      reconcileOdmlFromServer(cachedData.netId, cachedData.userOverrides, bundleRequestedAt);
+      if (FEATURE_FLAGS.odmlPredictor) {
+        reconcileOdmlFromServer(cachedData.netId, cachedData.userOverrides, bundleRequestedAt);
+      }
 
       if (cachedData.requiresSpPasswordUpdate) {
         setRequiresPasswordUpdate(true);

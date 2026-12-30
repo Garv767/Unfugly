@@ -30,6 +30,12 @@ const UnfuglyLog = {
   error: (code, message, ...args) => log('ERROR', code, message, ...args)
 };
 
+// Centralized extension feature flags (per docs/ARCHITECTURE.md Section 13.3)
+const EXTENSION_FLAGS = {
+  spCaptchaOnnx: false,
+  spCookieProbeAuth: false,
+};
+
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'update') {
     chrome.tabs.create({
@@ -64,6 +70,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === "solve_sp_captcha") {
+    if (!EXTENSION_FLAGS.spCaptchaOnnx) {
+      sendResponse({ success: false, disabled: true, error: 'SP captcha solver is disabled.' });
+      return false;
+    }
     handleSolveSpCaptcha(request, sendResponse);
     return true; // Keep message channel open for async response
   }
@@ -357,22 +367,24 @@ async function handleCaptureAndSyncSpSession(request, sendResponse) {
       unfuglySpSessionValid: true
     });
 
-    // Transmit session to Unfugly backend for extension auth & shared session cache
-    try {
-      fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-sp-cookies': cookieHeader
-        },
-        body: JSON.stringify({
-          netId: netId || '',
-          cookies: cookieHeader,
-          appVersion: chrome.runtime.getManifest().version,
-          timestamp: capturedAt
-        })
-      }).catch(() => {});
-    } catch (_) {}
+    // Transmit session to Unfugly backend for extension auth & shared session cache (feature-flagged)
+    if (EXTENSION_FLAGS.spCookieProbeAuth) {
+      try {
+        fetch('https://unfugly-backend.onrender.com/api/v2/auth/probe-sp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-sp-cookies': cookieHeader
+          },
+          body: JSON.stringify({
+            netId: netId || '',
+            cookies: cookieHeader,
+            appVersion: chrome.runtime.getManifest().version,
+            timestamp: capturedAt
+          })
+        }).catch(() => {});
+      } catch (_) {}
+    }
 
     sendResponse({
       success: true,

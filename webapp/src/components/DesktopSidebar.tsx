@@ -6,6 +6,7 @@ import { User, Award, BookOpen, CalendarRange, Rocket, LogOut, CalendarDays, Bug
 import { openReportIssue } from '@/components/ReportIssueModal';
 import { getCachedUserEntry, getCachedAuthProfile } from '@/utils/profileStorage';
 import { clearLocalSession } from '@/utils/session';
+import { FEATURE_FLAGS } from '@/utils/featureFlags';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -23,7 +24,7 @@ const navItems = [
   { id: 'exams',     label: 'Exams',     icon: BookOpen,     route: '/exams' },
   { id: 'calendar',  label: 'Calendar',  icon: CalendarRange,route: '/calendar' },
   { id: 'feedback',  label: 'Feedback',  icon: Rocket,       route: '/feedback' },
-];
+].filter((item) => item.id !== 'exams' || FEATURE_FLAGS.exams);
 
 export default function DesktopSidebar({ profileData: propProfileData, calendarData, netId: propNetId, activePage }: DesktopSidebarProps) {
   const router = useRouter();
