@@ -1,5 +1,15 @@
 import Link from 'next/link';
-import { Zap, BarChart3, Rocket } from 'lucide-react';
+import {
+  Zap,
+  BarChart3,
+  Rocket,
+  LayoutDashboard,
+  GraduationCap,
+  Lock,
+  FileText,
+  AlertCircle,
+  Star,
+} from 'lucide-react';
 
 export default function Home() {
   return (
@@ -25,7 +35,7 @@ export default function Home() {
         </p>
         
         {/* CTA Buttons */}
-        <div className="pt-6 pb-16 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-2xl mx-auto">
+        <div className="pt-6 pb-6 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-2xl mx-auto">
           <Link href="/login" className="group relative inline-flex items-center justify-center px-10 py-4 font-bold text-white transition-all duration-300 ease-in-out bg-[#1E88E5] rounded-full hover:bg-[#1565C0] hover:scale-105 hover:shadow-[0_0_40px_rgba(30,136,229,0.4)] w-full sm:w-auto">
             <span className="absolute inset-0 rounded-full border border-white/20"></span>
             <span className="text-lg tracking-wide">Enter Dashboard</span>
@@ -59,6 +69,60 @@ export default function Home() {
           </a>
         </div>
 
+        {/* Quick Links (parity with extension popup) */}
+        <div className="pb-14 flex flex-wrap items-center justify-center gap-2.5 max-w-3xl mx-auto">
+          <a
+            href="https://sp.srmist.edu.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-gray-300 bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 hover:bg-[#252525] hover:text-white hover:border-[#1E88E5]/40 transition-colors"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5 text-[#64B5F6]" />
+            <span>Student Portal</span>
+          </a>
+          <a
+            href="https://academia.srmist.edu.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-gray-300 bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 hover:bg-[#252525] hover:text-white hover:border-white/25 transition-colors"
+          >
+            <GraduationCap className="w-3.5 h-3.5 text-gray-300" />
+            <span>Academia</span>
+          </a>
+          <a
+            href="https://dld.srmist.edu.in/ktretecurricula/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-gray-300 bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 hover:bg-[#252525] hover:text-white hover:border-white/25 transition-colors"
+          >
+            <Lock className="w-3.5 h-3.5 text-gray-300" />
+            <span>eCurricula</span>
+          </a>
+          <Link
+            href="/extension/changelog"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-gray-300 bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 hover:bg-[#252525] hover:text-white hover:border-white/25 transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5 text-gray-300" />
+            <span>Changelog</span>
+          </Link>
+          <Link
+            href="/report"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-gray-300 bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 hover:bg-[#252525] hover:text-white hover:border-white/25 transition-colors"
+          >
+            <AlertCircle className="w-3.5 h-3.5 text-gray-300" />
+            <span>Report Issue</span>
+          </Link>
+          <a
+            href="https://chromewebstore.google.com/detail/lfjlfkbcnoioefacgcjanjdiodphnoce/reviews"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-[#FBBF24] bg-[#FBBF24]/10 backdrop-blur-xl border border-[#FBBF24]/30 hover:bg-[#FBBF24]/20 transition-colors"
+          >
+            <Star className="w-3.5 h-3.5" />
+            <span>Rate on Chrome Web Store</span>
+          </a>
+        </div>
+
         {/* Feature Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left w-full relative z-20">
           <div className="bg-[#1a1a1a]/60 backdrop-blur-xl border border-white/10 p-8 rounded-3xl hover:-translate-y-2 transition-all duration-300 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)] hover:border-[#1E88E5]/50 group">
@@ -82,7 +146,7 @@ export default function Home() {
               <Rocket className="w-6 h-6 text-green-400" />
             </div>
             <h3 className="text-xl font-bold text-white mb-3">Feedback Fastrack</h3>
-            <p className="text-gray-400 leading-relaxed">Submit your entire semester's faculty feedback instantly with a single button click. Zero pain.</p>
+            <p className="text-gray-400 leading-relaxed">Submit your entire semester&apos;s faculty feedback instantly with a single button click. Zero pain.</p>
           </div>
         </div>
         
