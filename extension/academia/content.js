@@ -4150,12 +4150,18 @@ function initAcademiaNavbarResizeFix() {
         const navRect = navMenu.getBoundingClientRect();
         const topBarRect = topBar.getBoundingClientRect();
         const headerRect = header.getBoundingClientRect();
-        if (headerRect.width === 0 || topBarRect.width === 0 || navRect.height === 0) return;
+        if (headerRect.width === 0 || topBarRect.width === 0) return;
+
+        // Zoho's theme4 floats all <li> tabs left, so ul#zc_nav_menu itself collapses to height 0.
+        // Measure an actual tab <li> (main bar or overflow list) instead of navRect.height.
+        const sampleItem = navMenu.querySelector('li[zc-nav-section][tab-component]');
+        if (!sampleItem) return;
+        const sampleRect = sampleItem.getBoundingClientRect();
+        if (sampleRect.height === 0 && !navMenu.querySelector('#hiddendMenu ul.hidden_menu li[zc-nav-section][tab-component]')) return;
 
         // Only manage desktop horizontal tab bars (ignore vertical sidebar or mobile drawer)
-        const sampleItem = navMenu.querySelector('li[zc-nav-section][tab-component]');
-        const sampleTop = sampleItem ? sampleItem.getBoundingClientRect().top : navRect.top;
-        if (navRect.width < 260 || Math.abs(sampleTop - topBarRect.top) > 60) return;
+        if (sampleRect.height > 0 && Math.abs(sampleRect.top - topBarRect.top) > 60) return;
+        if (navRect.width > 0 && navRect.width < 260) return;
 
         isReflowing = true;
         try {
