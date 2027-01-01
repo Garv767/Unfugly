@@ -367,3 +367,45 @@ test('fills empty Select2 rating controls concurrently via jQuery select2(data) 
     assert.equal(res.detail.updatedCount, 2);
     assert.equal(res.detail.remainingEmptyCount, 0);
 });
+
+test('clears filled Select2 rating controls via jQuery select2(data, null, true)', () => {
+    const { windowObj, emitted } = createSandbox(() => ({ status: 200, text: '[]' }));
+    const chosen = { textContent: 'Poor' };
+    const input = {
+        value: '2727643000027208369',
+        matches: (sel) => sel === 'input, select'
+    };
+    const container = {
+        className: 'select2-container zc-Enter_Your_Feedback_Here_Theory-Punctuality',
+        nextElementSibling: input,
+        querySelector: (sel) => (sel.includes('select2-chosen') ? chosen : null)
+    };
+    windowObj.document = {
+        querySelectorAll: (sel) => (sel === 'div.subformRow' ? [{ querySelectorAll: () => [container] }] : [])
+    };
+    const calls = [];
+    windowObj.jQuery = (el) => ({
+        data: (key) => (key === 'select2' ? {} : null),
+        select2: (method, payload, triggerChange) => {
+            calls.push({ method, payload, triggerChange });
+            if (method === 'data' && payload === null) {
+                el.value = '';
+                chosen.textContent = '-Select-';
+            }
+        }
+    });
+
+    windowObj.dispatchEvent(new windowObj.CustomEvent('unfugly:feedback-clear-command', {
+        detail: { requestId: 'clear_1' }
+    }));
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'data');
+    assert.equal(calls[0].payload, null);
+    assert.equal(calls[0].triggerChange, true);
+    assert.equal(input.value, '');
+    assert.equal(chosen.textContent, '-Select-');
+    const res = emitted.find((e) => e.type === 'unfugly:feedback-clear-result');
+    assert.ok(res);
+    assert.equal(res.detail.clearedCount, 1);
+});

@@ -178,6 +178,11 @@ test('parseAcademiaEditResponse distinguishes success, script cancellation, aler
     ]);
     assert.equal(fb.parseAcademiaEditResponse(200, true, okResp).success, true);
 
+    const realSuccessResp = '[{"success2727643000043621013":"Data updated Successfully!"},{},{},{"info2727643000043621013":{}},{"generatedjs2727643000043621013":"function doaction(recType)\\n{\\nopenWindowTask(\'#Page:Feedback_Polling_Page_2016_17\',\'same window\',\'null\');\\n}"},{"nexturl_rule2727643000043621013":{}},{"scriptCancelSubmit2727643000043621013":false}]';
+    const parsedReal = fb.parseAcademiaEditResponse(200, true, realSuccessResp);
+    assert.equal(parsedReal.success, true);
+    assert.equal(parsedReal.message, 'Data updated Successfully!');
+
     const cancelResp = JSON.stringify([
         {},
         { alert2727643000043621013: [['Please enter comments for all courses.']] },

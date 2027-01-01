@@ -20,6 +20,8 @@
     const EDIT_RESPONSE_EVENT = 'unfugly:feedback-edit-response';
     const FILL_COMMAND_EVENT = 'unfugly:feedback-fill-command';
     const FILL_RESULT_EVENT = 'unfugly:feedback-fill-result';
+    const CLEAR_COMMAND_EVENT = 'unfugly:feedback-clear-command';
+    const CLEAR_RESULT_EVENT = 'unfugly:feedback-clear-result';
 
     const RATING_LABELS = ['Poor', 'Average', 'Good', 'Very Good', 'Excellent'];
     const RATING_FIELDS = new Set([
@@ -420,6 +422,43 @@
             updatedCount,
             remainingEmptyCount
         });
+    });
+
+    global.addEventListener(CLEAR_COMMAND_EVENT, (ev) => {
+        const detail = ev && ev.detail;
+        const requestId = (detail && detail.requestId) || '';
+        const jq = global.jQuery || global.$ || null;
+        if (typeof jq !== 'function' || !global.document || typeof global.document.querySelectorAll !== 'function') {
+            emit(CLEAR_RESULT_EVENT, { requestId, clearedCount: 0 });
+            return;
+        }
+
+        let clearedCount = 0;
+        const rows = Array.from(global.document.querySelectorAll('div.subformRow'));
+        for (const row of rows) {
+            const containers = Array.from(row.querySelectorAll('.select2-container'));
+            for (const container of containers) {
+                if (!isRatingContainerClass(container.className)) continue;
+                const chosenSpan = container.querySelector('.select2-chosen');
+                const currentText = chosenSpan ? String(chosenSpan.textContent || '').trim() : '';
+                if (isEmptySelect2Label(currentText)) continue;
+
+                const targetInput = container.nextElementSibling;
+                if (!targetInput || typeof targetInput.matches !== 'function' || !targetInput.matches('input, select')) {
+                    continue;
+                }
+                try {
+                    const $el = jq(targetInput);
+                    if (!$el || typeof $el.data !== 'function' || !$el.data('select2') || typeof $el.select2 !== 'function') {
+                        continue;
+                    }
+                    $el.select2('data', null, true);
+                    clearedCount += 1;
+                } catch (_) {}
+            }
+        }
+
+        emit(CLEAR_RESULT_EVENT, { requestId, clearedCount });
     });
 
     global.addEventListener(SUBMIT_COMMAND_EVENT, async (ev) => {

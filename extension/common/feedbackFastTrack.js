@@ -244,7 +244,7 @@
                             const cleaned = flattened.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
                             if (cleaned) alerts.push(cleaned);
                         }
-                    } else if (key.startsWith('msg') && typeof value === 'string' && value.trim()) {
+                    } else if ((key.startsWith('msg') || key.startsWith('success')) && typeof value === 'string' && value.trim()) {
                         successMsg = value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
                     }
                 }

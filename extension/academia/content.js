@@ -1252,8 +1252,10 @@ const unfuglyFeedbackState = {
     latestSnapshot: null,
     pendingSubmitWaiters: new Map(),
     pendingFillWaiters: new Map(),
+    pendingClearWaiters: new Map(),
     submitSeq: 0,
     fillSeq: 0,
+    clearSeq: 0,
     heroRowParent: null,
     heroRowNextSibling: null,
     regGroup: null,
@@ -1304,13 +1306,28 @@ const COMMENT_FIELDS = [
     'zc-Enter_Your_Feedback_Here_Practical-Comments'
 ];
 
-function softReloadAcademiaFeedback() {
-    const resetControl = document.querySelector('input[name="reset"], input[type="reset"], button[name="reset"], input[value="Cancel"], button[name="cancel"]');
-    if (resetControl && typeof resetControl.click === 'function') {
-        resetControl.click();
-        return;
+function isAcademiaFeedbackAlreadyCompleted() {
+    const viewContainer = document.getElementById('zc-viewcontainer_Feedback_Polling_Page_2016_17');
+    if (viewContainer && /already completed this Feedback Polling/i.test(viewContainer.textContent || '')) {
+        return true;
     }
-    window.location.reload();
+    const text = document.body ? (document.body.innerText || '') : '';
+    return /You have already completed this Feedback Polling/i.test(text);
+}
+
+async function waitForFeedbackRegGroupOrCompleted(selector, timeoutMs = 10000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+        if (isAcademiaFeedbackAlreadyCompleted()) {
+            return { regGroup: null, completed: true };
+        }
+        const el = document.querySelector(selector);
+        if (el) {
+            return { regGroup: el, completed: false };
+        }
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    return { regGroup: null, completed: isAcademiaFeedbackAlreadyCompleted() };
 }
 
 function recordAcademiaFeedbackIncrement(pkValue) {
@@ -1365,6 +1382,10 @@ function bindFeedbackNetworkListeners() {
         const detail = ev && ev.detail;
         if (detail && detail.body) {
             unfuglyFeedbackState.latestSnapshot = detail;
+            // Re-mount card if Zoho's Reset (?isResetRequest=true) wiped the DOM while still on #Course_Feedback
+            if ((window.location.hash || '').includes('#Course_Feedback') && !document.getElementById('unfugly-feedback-panel')) {
+                setTimeout(() => handleFeedbackPage(), 150);
+            }
         }
     });
 
@@ -1384,6 +1405,16 @@ function bindFeedbackNetworkListeners() {
         const waiter = unfuglyFeedbackState.pendingFillWaiters.get(detail.requestId);
         if (waiter) {
             unfuglyFeedbackState.pendingFillWaiters.delete(detail.requestId);
+            waiter(detail);
+        }
+    });
+
+    window.addEventListener('unfugly:feedback-clear-result', (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !detail.requestId) return;
+        const waiter = unfuglyFeedbackState.pendingClearWaiters.get(detail.requestId);
+        if (waiter) {
+            unfuglyFeedbackState.pendingClearWaiters.delete(detail.requestId);
             waiter(detail);
         }
     });
@@ -1466,6 +1497,27 @@ function runDirectSelect2Autofill(ratingId, ratingLabel) {
 
         window.dispatchEvent(new CustomEvent('unfugly:feedback-fill-command', {
             detail: { requestId, ratingId, ratingLabel }
+        }));
+    });
+}
+
+function runDirectSelect2Clear() {
+    return new Promise((resolve) => {
+        const requestId = `ufb_clear_${Date.now()}_${++unfuglyFeedbackState.clearSeq}`;
+        const timer = setTimeout(() => {
+            if (unfuglyFeedbackState.pendingClearWaiters.has(requestId)) {
+                unfuglyFeedbackState.pendingClearWaiters.delete(requestId);
+                resolve({ clearedCount: 0 });
+            }
+        }, 1500);
+
+        unfuglyFeedbackState.pendingClearWaiters.set(requestId, (detail) => {
+            clearTimeout(timer);
+            resolve(detail);
+        });
+
+        window.dispatchEvent(new CustomEvent('unfugly:feedback-clear-command', {
+            detail: { requestId }
         }));
     });
 }
@@ -1596,10 +1648,13 @@ async function handleFeedbackPage() {
     }
 
     try {
-        const regGroup = await waitForElement(
-            document,
-            'div.row > form > div.formContainer > div > div.mono-column.column-block > div.formColumn.first-column > div.form-group.clearfix.zc-Registration_Number-group'
+        if (isAcademiaFeedbackAlreadyCompleted()) return;
+
+        const { regGroup, completed } = await waitForFeedbackRegGroupOrCompleted(
+            'div.row > form > div.formContainer > div > div.mono-column.column-block > div.formColumn.first-column > div.form-group.clearfix.zc-Registration_Number-group',
+            10000
         );
+        if (completed || !regGroup) return;
         if (document.getElementById('unfugly-feedback-panel')) return;
 
         // Trigger late snapshot pickup immediately in case workflow fired before content.js attached
@@ -1629,7 +1684,21 @@ async function handleFeedbackPage() {
 
         const leftCol = document.createElement('div');
         leftCol.id = 'unfugly-feedback-left-col';
-        leftCol.style.cssText = 'flex:1 1 320px; min-width:0;';
+        leftCol.style.cssText = 'flex:1 1 380px; min-width:min(100%, 340px); max-width:100%; box-sizing:border-box; overflow:hidden;';
+
+        // Prevent Zoho's hardcoded 400px .zc-Registration_Number width from overlapping the card on narrow screens
+        const regSelectContainer = regGroup.querySelector('.zc-Registration_Number');
+        if (regSelectContainer) {
+            regSelectContainer.style.maxWidth = '100%';
+            regSelectContainer.style.boxSizing = 'border-box';
+        }
+        regGroup.style.maxWidth = '100%';
+        regGroup.style.boxSizing = 'border-box';
+        if (plainGroup) {
+            plainGroup.style.maxWidth = '100%';
+            plainGroup.style.boxSizing = 'border-box';
+            plainGroup.style.overflowWrap = 'break-word';
+        }
 
         colOne.insertBefore(heroRow, regGroup);
         leftCol.appendChild(regGroup);
@@ -1645,9 +1714,10 @@ async function handleFeedbackPage() {
         const panel = document.createElement('div');
         panel.id = 'unfugly-feedback-panel';
         panel.style.cssText = `
-            flex: 1 1 380px;
-            max-width: 500px;
-            min-width: 280px;
+            flex: 1 1 320px;
+            max-width: 480px;
+            min-width: 0;
+            width: 100%;
             box-sizing: border-box;
             background: linear-gradient(160deg, ${COLORS.bg} 0%, #11131b 100%);
             color: ${COLORS.text};
@@ -1869,10 +1939,22 @@ async function handleFeedbackPage() {
             setUIState('stopped');
         };
 
-        resetBtn.onclick = (e) => {
+        resetBtn.onclick = async (e) => {
             e.preventDefault();
             unfuglyFill.stopped = false;
-            setUIState('idle');
+            setUIState('idle', 'Clearing fields...');
+            await runDirectSelect2Clear();
+            document.querySelectorAll('div.subformRow').forEach((sub) => {
+                COMMENT_FIELDS.forEach((field) => {
+                    const textarea = sub.querySelector(`textarea.${field}`);
+                    if (textarea && textarea.value !== '') {
+                        textarea.value = '';
+                        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                        textarea.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            });
+            setUIState('idle', 'Ready');
         };
 
         instantBtn.onclick = async (e) => {
@@ -1906,12 +1988,12 @@ async function handleFeedbackPage() {
                 }
 
                 unfuglyFeedbackState.isSubmitted = true;
-                setUIState('submitted', 'Feedback submitted - refreshing view...');
+                setUIState('submitted', 'Feedback submitted - reloading...');
                 if (typeof displayInfoMessage === 'function') {
-                    displayInfoMessage('Feedback submitted successfully.', 3500, 'success');
+                    displayInfoMessage('Feedback submitted successfully. Reloading...', 3000, 'success');
                 }
                 await recordAcademiaFeedbackIncrement(built.pkValue);
-                setTimeout(() => { softReloadAcademiaFeedback(); }, 900);
+                setTimeout(() => { window.location.reload(); }, 900);
             } catch (err) {
                 setUIState('error', err.message || 'Submission failed.');
                 if (typeof displayInfoMessage === 'function') {
