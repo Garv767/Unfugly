@@ -188,6 +188,12 @@ test('parseAcademiaEditResponse distinguishes success, script cancellation, aler
     assert.equal(parsedCancel.cancelled, true);
     assert.match(parsedCancel.message, /comments/i);
 
+    const midSemResp = '[{},{"msg2727643000043621013":""},{"alert2727643000043621013":[["You have to complete Mid-Sem Feedback Polling."]]},{"info2727643000043621013":{}},{"generatedjs2727643000043621013":"function doaction(recType) \\n {\\n\\n}"},{"nexturl_rule2727643000043621013":{}},{"scriptCancelSubmit2727643000043621013":true}]';
+    const parsedMidSem = fb.parseAcademiaEditResponse(200, true, midSemResp);
+    assert.equal(parsedMidSem.success, false);
+    assert.equal(parsedMidSem.cancelled, true);
+    assert.equal(parsedMidSem.message, 'You have to complete Mid-Sem Feedback Polling.');
+
     assert.equal(fb.parseAcademiaEditResponse(500, false, 'Internal error').success, false);
     assert.equal(fb.parseAcademiaEditResponse(200, true, '<html><form action="/accounts/signin"></form></html>').success, false);
     assert.equal(fb.parseAcademiaEditResponse(0, false, '').success, false);

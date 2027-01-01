@@ -1308,7 +1308,7 @@ function recordAcademiaFeedbackIncrement(pkValue) {
     const allowed = fb && typeof fb.claimIncrementOnce === 'function'
         ? fb.claimIncrementOnce(sessionStorage, guardKey)
         : true;
-    if (!allowed) return;
+    if (!allowed) return Promise.resolve(false);
 
     let netId = '';
     try {
@@ -1317,17 +1317,33 @@ function recordAcademiaFeedbackIncrement(pkValue) {
         }
     } catch (_) {}
 
-    try {
-        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+    if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+        return Promise.resolve(false);
+    }
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            resolve(ok);
+        };
+        const timer = setTimeout(() => finish(false), 800);
+        try {
             chrome.runtime.sendMessage({
                 action: 'increment_feedback_count',
                 source: 'academia_extension',
                 netId
             }, () => {
                 void chrome.runtime.lastError;
+                clearTimeout(timer);
+                finish(true);
             });
+        } catch (_) {
+            clearTimeout(timer);
+            finish(false);
         }
-    } catch (_) {}
+    });
 }
 
 function bindFeedbackNetworkListeners() {
@@ -1848,11 +1864,12 @@ async function handleFeedbackPage() {
                 }
 
                 unfuglyFeedbackState.isSubmitted = true;
-                recordAcademiaFeedbackIncrement(built.pkValue);
-                setUIState('submitted', parsed.message || 'Feedback submitted');
+                setUIState('submitted', 'Feedback submitted - reloading...');
                 if (typeof displayInfoMessage === 'function') {
-                    displayInfoMessage('Feedback submitted successfully.', 4000, 'success');
+                    displayInfoMessage('Feedback submitted successfully. Reloading...', 3000, 'success');
                 }
+                await recordAcademiaFeedbackIncrement(built.pkValue);
+                setTimeout(() => window.location.reload(), 1000);
             } catch (err) {
                 setUIState('error', err.message || 'Submission failed.');
                 if (typeof displayInfoMessage === 'function') {

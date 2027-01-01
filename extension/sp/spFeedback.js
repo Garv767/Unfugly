@@ -155,18 +155,34 @@
                 } catch (_) {}
                 return true;
             })();
-        if (!allowed) return;
+        if (!allowed) return Promise.resolve(false);
 
-        try {
-            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+            return Promise.resolve(false);
+        }
+
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (ok) => {
+                if (settled) return;
+                settled = true;
+                resolve(ok);
+            };
+            const timer = setTimeout(() => finish(false), 800);
+            try {
                 chrome.runtime.sendMessage({
                     action: 'increment_feedback_count',
                     source: 'sp_extension'
                 }, () => {
                     void chrome.runtime.lastError;
+                    clearTimeout(timer);
+                    finish(true);
                 });
+            } catch (_) {
+                clearTimeout(timer);
+                finish(false);
             }
-        } catch (_) {}
+        });
     }
 
     function watchSubmissionOutcome() {
@@ -548,9 +564,10 @@
                 }
 
                 state.submittedKeys.add(activeKey);
-                recordSingleSubmissionIncrement(activeKey);
-                setUiState('submitted', 'Feedback submitted successfully.');
-                notifyToast('Feedback submitted successfully.', 'success');
+                setUiState('submitted', 'Feedback submitted - reloading...');
+                notifyToast('Feedback submitted successfully. Reloading...', 'success');
+                await recordSingleSubmissionIncrement(activeKey);
+                setTimeout(() => window.location.reload(), 1000);
             } catch (err) {
                 console.error('SP Instant Fill Error:', err);
                 setUiState('error', err.message || 'Submission failed.');
