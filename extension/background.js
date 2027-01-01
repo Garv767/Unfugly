@@ -94,7 +94,11 @@ function captureSpIdentityCredential(credential) {
     .then(async (res) => {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.netId) {
-        chrome.storage.local.set({ unfuglyNetId: String(data.netId).toLowerCase() });
+        const toStore = { unfuglyNetId: String(data.netId).toLowerCase() };
+        if (data.extensionToken) {
+          toStore.unfuglyExtensionToken = String(data.extensionToken);
+        }
+        chrome.storage.local.set(toStore);
       }
     })
     .catch(() => {});
