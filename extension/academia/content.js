@@ -1302,6 +1302,51 @@ const COMMENT_FIELDS = [
     'zc-Enter_Your_Feedback_Here_Practical-Comments'
 ];
 
+async function softReloadAcademiaFeedback(panel, formContainer) {
+    try {
+        const resp = await fetch(
+            'https://academia.srmist.edu.in/srm_university/academia-academic-services/page/Feedback_Polling_Page_2016_17',
+            { credentials: 'include' }
+        );
+        const html = resp.ok ? await resp.text() : '';
+        if (html && /already completed this Feedback Polling/i.test(html)) {
+            const viewContainer = document.getElementById('zc-viewcontainer_Feedback_Polling_Page_2016_17') || formContainer;
+            if (viewContainer) {
+                viewContainer.innerHTML = '';
+                const doneCard = document.createElement('div');
+                doneCard.style.cssText = 'max-width:520px; margin:24px auto; padding:22px 24px; border-radius:12px; background:#161822; border:1px solid #2e334a; border-left:4px solid #66BB6A; color:#eef0f6; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; display:flex; flex-direction:column; gap:10px;';
+                const title = document.createElement('div');
+                title.textContent = 'Feedback Submitted';
+                title.style.cssText = 'font-size:16px; font-weight:700; color:#66BB6A;';
+                const body = document.createElement('div');
+                body.textContent = 'You have already completed this Feedback Polling.';
+                body.style.cssText = 'font-size:13px; color:#c8cde0;';
+                const reloadBtn = document.createElement('button');
+                reloadBtn.type = 'button';
+                reloadBtn.textContent = 'Reload Page';
+                reloadBtn.style.cssText = 'align-self:flex-start; margin-top:4px; padding:7px 14px; border-radius:8px; border:1px solid #2e334a; background:#2b3045; color:#eef0f6; font-size:12px; font-weight:600; cursor:pointer;';
+                reloadBtn.onclick = () => window.location.reload();
+                doneCard.appendChild(title);
+                doneCard.appendChild(body);
+                doneCard.appendChild(reloadBtn);
+                viewContainer.appendChild(doneCard);
+            }
+            return;
+        }
+    } catch (_) {}
+
+    const resetControl = document.querySelector('input[name="reset"], input[type="reset"], button[name="reset"], input[value="Cancel"], button[name="cancel"]');
+    if (resetControl && typeof resetControl.click === 'function') {
+        resetControl.click();
+        return;
+    }
+
+    if (panel) {
+        panel.dataset.ufbSoftReloadFailed = '1';
+    }
+    window.location.reload();
+}
+
 function recordAcademiaFeedbackIncrement(pkValue) {
     const fb = window.UnfuglyFeedback;
     const guardKey = `${UNFUGLY_FB_GUARD_PREFIX}${pkValue || 'active'}`;
@@ -1864,12 +1909,13 @@ async function handleFeedbackPage() {
                 }
 
                 unfuglyFeedbackState.isSubmitted = true;
-                setUIState('submitted', 'Feedback submitted - reloading...');
+                setUIState('submitted', 'Feedback submitted - refreshing view...');
                 if (typeof displayInfoMessage === 'function') {
-                    displayInfoMessage('Feedback submitted successfully. Reloading...', 3000, 'success');
+                    displayInfoMessage('Feedback submitted successfully.', 3500, 'success');
                 }
                 await recordAcademiaFeedbackIncrement(built.pkValue);
-                setTimeout(() => window.location.reload(), 1000);
+                const formContainer = regGroup.closest('div.formContainer') || regGroup.closest('form');
+                setTimeout(() => { softReloadAcademiaFeedback(panel, formContainer); }, 900);
             } catch (err) {
                 setUIState('error', err.message || 'Submission failed.');
                 if (typeof displayInfoMessage === 'function') {

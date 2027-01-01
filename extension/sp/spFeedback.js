@@ -143,6 +143,36 @@
         }
     }
 
+    function findSpFeedbackNavItem() {
+        const active = document.querySelector('#accordionSidenav .nav-link.active, #accordionSidenav a.active');
+        if (active && /feedback|assessment/i.test(active.textContent || '')) {
+            return active;
+        }
+        const candidates = ['listId137', 'listId135', 'listId119'];
+        for (const id of candidates) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            if (/feedback|assessment/i.test(el.textContent || '')) {
+                return el.querySelector('a') || el;
+            }
+        }
+        return null;
+    }
+
+    function softReloadSpFeedback() {
+        const navItem = findSpFeedbackNavItem();
+        if (navItem && typeof navItem.click === 'function') {
+            navItem.click();
+            return;
+        }
+        const appraisalSelect = document.getElementById('cmbAppraisalType');
+        if (appraisalSelect) {
+            appraisalSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            return;
+        }
+        window.location.reload();
+    }
+
     function recordSingleSubmissionIncrement(appraisalKey) {
         const fb = getHelper();
         const storageKey = `${INCREMENT_GUARD_PREFIX}${appraisalKey}`;
@@ -564,10 +594,10 @@
                 }
 
                 state.submittedKeys.add(activeKey);
-                setUiState('submitted', 'Feedback submitted - reloading...');
-                notifyToast('Feedback submitted successfully. Reloading...', 'success');
+                setUiState('submitted', 'Feedback submitted - refreshing view...');
+                notifyToast('Feedback submitted successfully.', 'success');
                 await recordSingleSubmissionIncrement(activeKey);
-                setTimeout(() => window.location.reload(), 1000);
+                setTimeout(() => softReloadSpFeedback(), 900);
             } catch (err) {
                 console.error('SP Instant Fill Error:', err);
                 setUiState('error', err.message || 'Submission failed.');
