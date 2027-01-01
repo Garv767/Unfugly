@@ -32,9 +32,47 @@ interface VersionRelease {
 // (manifest-only releases without a version.txt commit are explicitly noted).
 const RELEASES: VersionRelease[] = [
   {
+    version: '3.0.6',
+    launchDate: 'Jan 1, 2027',
+    badge: 'Latest',
+    summary: 'Automatic Student Portal sign-in linking and active-only extension sessions.',
+    extension: [
+      {
+        title: 'Automatic Student Portal Account Linking',
+        description: 'When you sign in to Student Portal with your SRM Google account, Unfugly verifies your student identity to link your name and registration number to your profile automatically.',
+      },
+      {
+        title: 'Smarter Session Handling',
+        description: 'Extension sessions stay active while you are actively using Student Portal and clear automatically as soon as you log out or go idle.',
+      },
+    ],
+  },
+  {
+    version: '3.0.5',
+    launchDate: 'Jan 1, 2027',
+    summary: 'Redesigned inline Feedback Fast-Track with Fill & submit and Autofill & Review, faster filling, and Academia navbar fix.',
+    extension: [
+      {
+        title: 'Inline Feedback Cards (No Floating Popups)',
+        description: 'Feedback controls now sit directly inside the Academia and Student Portal feedback pages beside the existing details instead of floating over form fields, and wrap cleanly on narrower screens.',
+      },
+      {
+        title: 'Fill & submit and Autofill & Review',
+        description: 'Choose Fill & submit to complete feedback in a couple of seconds, or Autofill & Review to fill every rating and comment so you can verify before submitting yourself. Ratings default to Poor with dynamic preset comment placeholders and an accurate +1 submission count.',
+      },
+      {
+        title: 'Much Faster Autofill & Cleaner Resets',
+        description: 'Reduced Academia rating option lookups from ~100 requests to 1 cached call and switched to direct dropdown selection so ratings do not get dropped. Unfugly Reset clears fields cleanly, and already-completed feedback pages load without delay.',
+      },
+      {
+        title: 'Academia Navbar Resize Fix & Dark Scrollbar',
+        description: 'Fixed top navigation bar tabs overlapping notification and profile icons when resizing the browser window on Academia, and matched the feedback comment box scrollbar to dark mode.',
+      },
+    ],
+  },
+  {
     version: '3.0.4',
     launchDate: 'Dec 30, 2026',
-    badge: 'Latest',
     summary: 'Elective polling assistant, Student Portal feedback fast-track, toast notifications, redesigned popup, and public changelog.',
     extension: [
       {
