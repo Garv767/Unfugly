@@ -18,6 +18,8 @@
     const SUBMIT_COMMAND_EVENT = 'unfugly:feedback-submit-command';
     const SUBMIT_RESULT_EVENT = 'unfugly:feedback-submit-result';
     const EDIT_RESPONSE_EVENT = 'unfugly:feedback-edit-response';
+    const FILL_COMMAND_EVENT = 'unfugly:feedback-fill-command';
+    const FILL_RESULT_EVENT = 'unfugly:feedback-fill-result';
 
     const RATING_LABELS = ['Poor', 'Average', 'Good', 'Very Good', 'Excellent'];
     const RATING_FIELDS = new Set([
@@ -343,6 +345,81 @@
         if (state.latestSnapshot) {
             emit(WORKFLOW_EVENT, state.latestSnapshot);
         }
+    });
+
+    function isEmptySelect2Label(label) {
+        const trimmed = String(label ?? '').trim();
+        return !trimmed || /^(?:-*\s*select\s*-*|none)$/i.test(trimmed);
+    }
+
+    function isRatingContainerClass(className) {
+        const match = String(className || '').match(/zc-Enter_Your_Feedback_Here_(?:Theory|Practical)-([A-Za-z0-9_]+)/);
+        if (!match) return false;
+        return RATING_FIELDS.has(match[1]);
+    }
+
+    global.addEventListener(FILL_COMMAND_EVENT, (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !detail.ratingId || !detail.ratingLabel) return;
+
+        const requestId = detail.requestId || '';
+        const jq = global.jQuery || global.$ || null;
+        if (typeof jq !== 'function' || !global.document || typeof global.document.querySelectorAll !== 'function') {
+            emit(FILL_RESULT_EVENT, {
+                requestId,
+                usedDirectSelect2: false,
+                updatedCount: 0,
+                remainingEmptyCount: -1
+            });
+            return;
+        }
+
+        let updatedCount = 0;
+        let remainingEmptyCount = 0;
+        let touchedSelect2 = false;
+
+        const rows = Array.from(global.document.querySelectorAll('div.subformRow'));
+        for (const row of rows) {
+            const containers = Array.from(row.querySelectorAll('.select2-container'));
+            for (const container of containers) {
+                if (!isRatingContainerClass(container.className)) continue;
+                const chosenSpan = container.querySelector('.select2-chosen');
+                const currentText = chosenSpan ? String(chosenSpan.textContent || '').trim() : '';
+                if (!isEmptySelect2Label(currentText)) continue;
+
+                const targetInput = container.nextElementSibling;
+                if (!targetInput || typeof targetInput.matches !== 'function' || !targetInput.matches('input, select')) {
+                    remainingEmptyCount += 1;
+                    continue;
+                }
+
+                try {
+                    const $el = jq(targetInput);
+                    if (!$el || typeof $el.data !== 'function' || !$el.data('select2') || typeof $el.select2 !== 'function') {
+                        remainingEmptyCount += 1;
+                        continue;
+                    }
+                    touchedSelect2 = true;
+                    $el.select2('data', { id: String(detail.ratingId), text: String(detail.ratingLabel) }, true);
+
+                    const updatedText = chosenSpan ? String(chosenSpan.textContent || '').trim() : '';
+                    if (updatedText === String(detail.ratingLabel)) {
+                        updatedCount += 1;
+                    } else {
+                        remainingEmptyCount += 1;
+                    }
+                } catch (_) {
+                    remainingEmptyCount += 1;
+                }
+            }
+        }
+
+        emit(FILL_RESULT_EVENT, {
+            requestId,
+            usedDirectSelect2: touchedSelect2 || updatedCount > 0,
+            updatedCount,
+            remainingEmptyCount
+        });
     });
 
     global.addEventListener(SUBMIT_COMMAND_EVENT, async (ev) => {

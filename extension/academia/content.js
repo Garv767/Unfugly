@@ -1251,7 +1251,9 @@ const unfuglyFeedbackState = {
     listenersBound: false,
     latestSnapshot: null,
     pendingSubmitWaiters: new Map(),
+    pendingFillWaiters: new Map(),
     submitSeq: 0,
+    fillSeq: 0,
     heroRowParent: null,
     heroRowNextSibling: null,
     regGroup: null,
@@ -1302,47 +1304,11 @@ const COMMENT_FIELDS = [
     'zc-Enter_Your_Feedback_Here_Practical-Comments'
 ];
 
-async function softReloadAcademiaFeedback(panel, formContainer) {
-    try {
-        const resp = await fetch(
-            'https://academia.srmist.edu.in/srm_university/academia-academic-services/page/Feedback_Polling_Page_2016_17',
-            { credentials: 'include' }
-        );
-        const html = resp.ok ? await resp.text() : '';
-        if (html && /already completed this Feedback Polling/i.test(html)) {
-            const viewContainer = document.getElementById('zc-viewcontainer_Feedback_Polling_Page_2016_17') || formContainer;
-            if (viewContainer) {
-                viewContainer.innerHTML = '';
-                const doneCard = document.createElement('div');
-                doneCard.style.cssText = 'max-width:520px; margin:24px auto; padding:22px 24px; border-radius:12px; background:#161822; border:1px solid #2e334a; border-left:4px solid #66BB6A; color:#eef0f6; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; display:flex; flex-direction:column; gap:10px;';
-                const title = document.createElement('div');
-                title.textContent = 'Feedback Submitted';
-                title.style.cssText = 'font-size:16px; font-weight:700; color:#66BB6A;';
-                const body = document.createElement('div');
-                body.textContent = 'You have already completed this Feedback Polling.';
-                body.style.cssText = 'font-size:13px; color:#c8cde0;';
-                const reloadBtn = document.createElement('button');
-                reloadBtn.type = 'button';
-                reloadBtn.textContent = 'Reload Page';
-                reloadBtn.style.cssText = 'align-self:flex-start; margin-top:4px; padding:7px 14px; border-radius:8px; border:1px solid #2e334a; background:#2b3045; color:#eef0f6; font-size:12px; font-weight:600; cursor:pointer;';
-                reloadBtn.onclick = () => window.location.reload();
-                doneCard.appendChild(title);
-                doneCard.appendChild(body);
-                doneCard.appendChild(reloadBtn);
-                viewContainer.appendChild(doneCard);
-            }
-            return;
-        }
-    } catch (_) {}
-
+function softReloadAcademiaFeedback() {
     const resetControl = document.querySelector('input[name="reset"], input[type="reset"], button[name="reset"], input[value="Cancel"], button[name="cancel"]');
     if (resetControl && typeof resetControl.click === 'function') {
         resetControl.click();
         return;
-    }
-
-    if (panel) {
-        panel.dataset.ufbSoftReloadFailed = '1';
     }
     window.location.reload();
 }
@@ -1412,6 +1378,16 @@ function bindFeedbackNetworkListeners() {
         }
     });
 
+    window.addEventListener('unfugly:feedback-fill-result', (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !detail.requestId) return;
+        const waiter = unfuglyFeedbackState.pendingFillWaiters.get(detail.requestId);
+        if (waiter) {
+            unfuglyFeedbackState.pendingFillWaiters.delete(detail.requestId);
+            waiter(detail);
+        }
+    });
+
     window.addEventListener('unfugly:feedback-edit-response', (ev) => {
         const detail = ev && ev.detail;
         if (!detail || !window.UnfuglyFeedback) return;
@@ -1469,6 +1445,27 @@ function sendAcademiaInstantSubmit(editUrl, body) {
 
         window.dispatchEvent(new CustomEvent('unfugly:feedback-submit-command', {
             detail: { requestId, url: editUrl, body }
+        }));
+    });
+}
+
+function runDirectSelect2Autofill(ratingId, ratingLabel) {
+    return new Promise((resolve) => {
+        const requestId = `ufb_fill_${Date.now()}_${++unfuglyFeedbackState.fillSeq}`;
+        const timer = setTimeout(() => {
+            if (unfuglyFeedbackState.pendingFillWaiters.has(requestId)) {
+                unfuglyFeedbackState.pendingFillWaiters.delete(requestId);
+                resolve({ usedDirectSelect2: false, updatedCount: 0, remainingEmptyCount: -1 });
+            }
+        }, 2000);
+
+        unfuglyFeedbackState.pendingFillWaiters.set(requestId, (detail) => {
+            clearTimeout(timer);
+            resolve(detail);
+        });
+
+        window.dispatchEvent(new CustomEvent('unfugly:feedback-fill-command', {
+            detail: { requestId, ratingId, ratingLabel }
         }));
     });
 }
@@ -1914,8 +1911,7 @@ async function handleFeedbackPage() {
                     displayInfoMessage('Feedback submitted successfully.', 3500, 'success');
                 }
                 await recordAcademiaFeedbackIncrement(built.pkValue);
-                const formContainer = regGroup.closest('div.formContainer') || regGroup.closest('form');
-                setTimeout(() => { softReloadAcademiaFeedback(panel, formContainer); }, 900);
+                setTimeout(() => { softReloadAcademiaFeedback(); }, 900);
             } catch (err) {
                 setUIState('error', err.message || 'Submission failed.');
                 if (typeof displayInfoMessage === 'function') {
@@ -1934,37 +1930,46 @@ async function handleFeedbackPage() {
             setUIState('running', 'Filling (review before Submit)...');
 
             const ratingValue = ratingSelect.value;
+            const ratingId = fb.ACADEMIA_OPTION_IDS[ratingValue] || fb.ACADEMIA_OPTION_IDS[fb.DEFAULT_RATING];
             const resolvedComment = fb.resolveFeedbackComment(ratingValue, commentInput.value);
-            const delay = (ms) => new Promise(res => setTimeout(res, ms));
+            const isChoiceEmpty = (chosen) => fb.isEmptyFeedbackChoice(chosen);
 
             try {
-                let allSubs = Array.from(document.querySelectorAll('div.subformRow'));
-                allSubs = allSubs.filter(sub => {
-                    const hasEmptyDropdown = FEEDBACK_FIELDS.some(f => {
-                        const c = sub.querySelector(`.select2-container.${f}`);
-                        const chosen = c?.querySelector('.select2-chosen')?.textContent.trim();
-                        return !chosen || chosen === 'Select' || chosen === '';
-                    });
-                    const hasEmptyComment = COMMENT_FIELDS.some(f => {
+                // Step 1: Fill comments across all rows with empty comments right away
+                const allSubs = Array.from(document.querySelectorAll('div.subformRow'));
+                await Promise.all(allSubs.map((sub) => {
+                    const hasEmptyComment = COMMENT_FIELDS.some((f) => {
                         const t = sub.querySelector(`textarea.${f}`);
                         return t && t.value.trim() === '';
                     });
-                    return hasEmptyDropdown || hasEmptyComment;
-                });
+                    return hasEmptyComment ? fillCommentsBlock(sub, resolvedComment) : Promise.resolve();
+                }));
 
-                const batchSize = 16;
-                for (let i = 0; i < allSubs.length; i += batchSize) {
-                    if (unfuglyFill.stopped) break;
-                    const batch = allSubs.slice(i, i + batchSize);
+                // Step 2: Fast concurrent Select2 update via MAIN-world jQuery (no #select2-drop contention)
+                const directRes = await runDirectSelect2Autofill(ratingId, ratingValue);
 
-                    await Promise.all(batch.map(async (sub) => {
-                        const commentsPromise = fillCommentsBlock(sub, resolvedComment);
-                        await fillSubjectBlock(sub, ratingValue);
-                        await commentsPromise;
-                    }));
+                // Step 3: If any dropdowns stayed empty (e.g. non-Select2 fallback), finish those sequentially
+                // (1 popup open at a time so #select2-drop is never clobbered)
+                if (!unfuglyFill.stopped && (!directRes.usedDirectSelect2 || directRes.remainingEmptyCount !== 0)) {
+                    const remainingSubs = Array.from(document.querySelectorAll('div.subformRow')).filter((sub) =>
+                        FEEDBACK_FIELDS.some((f) => {
+                            const c = sub.querySelector(`.select2-container.${f}`);
+                            if (!c) return false;
+                            const chosen = c.querySelector('.select2-chosen')?.textContent;
+                            return isChoiceEmpty(chosen);
+                        })
+                    );
 
-                    if (!unfuglyFill.stopped && i + batchSize < allSubs.length) {
-                        await delay(80);
+                    for (const sub of remainingSubs) {
+                        if (unfuglyFill.stopped) break;
+                        for (const field of FEEDBACK_FIELDS) {
+                            if (unfuglyFill.stopped) break;
+                            const c = sub.querySelector(`.select2-container.${field}`);
+                            if (!c) continue;
+                            const chosen = c.querySelector('.select2-chosen')?.textContent;
+                            if (!isChoiceEmpty(chosen)) continue;
+                            await fillSelect2Dropdown(sub, field, ratingValue);
+                        }
                     }
                 }
 

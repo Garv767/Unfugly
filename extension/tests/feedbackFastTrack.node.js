@@ -217,6 +217,15 @@ test('validateSpAssessment enforces displayFormat, ratings, and remarks', () => 
     }).valid, true);
 });
 
+test('isEmptyFeedbackChoice detects Zoho placeholder variants and keeps real ratings', () => {
+    for (const empty of ['', '   ', 'Select', '-Select-', '-- Select --', 'none', 'None', null, undefined]) {
+        assert.equal(fb.isEmptyFeedbackChoice(empty), true, `Expected empty for ${JSON.stringify(empty)}`);
+    }
+    for (const label of fb.RATING_LABELS) {
+        assert.equal(fb.isEmptyFeedbackChoice(label), false, `Expected filled for ${label}`);
+    }
+});
+
 test('claimIncrementOnce returns true once per key and false thereafter', () => {
     const map = new Map();
     const storage = {

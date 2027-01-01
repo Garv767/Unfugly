@@ -300,3 +300,70 @@ test('emits unfugly:feedback-edit-response for genuine manual /edit XHR', async 
     assert.equal(editEvents[0].detail.pkValue, '42');
     assert.equal(editEvents[0].detail.status, 200);
 });
+
+test('fills empty Select2 rating controls concurrently via jQuery select2(data) without opening popup', () => {
+    const { windowObj, emitted } = createSandbox(() => ({ status: 200, text: '[]' }));
+    const calls = [];
+    const makeControl = (fieldClass, chosenText) => {
+        const chosen = { textContent: chosenText };
+        const input = {
+            value: chosenText === '-Select-' ? '' : 'existing',
+            __field: fieldClass,
+            __chosen: chosen,
+            matches: (sel) => sel === 'input, select'
+        };
+        const container = {
+            className: `select2-container ${fieldClass} form-choice-field`,
+            nextElementSibling: input,
+            querySelector: (sel) => (sel.includes('select2-chosen') ? chosen : null)
+        };
+        return { container, input, chosen };
+    };
+
+    const emptyRow1 = makeControl('zc-Enter_Your_Feedback_Here_Theory-Punctuality', '-Select-');
+    const filledRow1 = makeControl('zc-Enter_Your_Feedback_Here_Theory-Sincerity', 'Excellent');
+    const emptyRow2 = makeControl('zc-Enter_Your_Feedback_Here_Practical-Availability_During_Practical_Periods', 'Select');
+    const nonRating = makeControl('zc-Registration_Number', '-Select-');
+
+    const rows = [
+        { querySelectorAll: () => [emptyRow1.container, filledRow1.container] },
+        { querySelectorAll: () => [emptyRow2.container] }
+    ];
+    windowObj.document = {
+        querySelectorAll: (sel) => (sel === 'div.subformRow' ? rows : [nonRating.container])
+    };
+    windowObj.jQuery = (el) => ({
+        data: (key) => (key === 'select2' ? {} : null),
+        select2: (method, payload, triggerChange) => {
+            calls.push({ field: el.__field, method, payload, triggerChange });
+            if (method === 'data' && payload) {
+                el.value = payload.id;
+                el.__chosen.textContent = payload.text;
+            }
+        }
+    });
+
+    windowObj.dispatchEvent(new windowObj.CustomEvent('unfugly:feedback-fill-command', {
+        detail: { requestId: 'fill_1', ratingId: '2727643000027208369', ratingLabel: 'Poor' }
+    }));
+
+    assert.equal(calls.length, 2);
+    assert.deepEqual(
+        calls.map((c) => c.field),
+        [
+            'zc-Enter_Your_Feedback_Here_Theory-Punctuality',
+            'zc-Enter_Your_Feedback_Here_Practical-Availability_During_Practical_Periods'
+        ]
+    );
+    assert.equal(emptyRow1.chosen.textContent, 'Poor');
+    assert.equal(emptyRow1.input.value, '2727643000027208369');
+    assert.equal(filledRow1.chosen.textContent, 'Excellent');
+    assert.equal(calls[0].triggerChange, true);
+
+    const res = emitted.find((e) => e.type === 'unfugly:feedback-fill-result');
+    assert.ok(res);
+    assert.equal(res.detail.requestId, 'fill_1');
+    assert.equal(res.detail.usedDirectSelect2, true);
+    assert.equal(res.detail.updatedCount, 2);
+    assert.equal(res.detail.remainingEmptyCount, 0);
+});

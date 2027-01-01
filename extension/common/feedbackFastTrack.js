@@ -94,6 +94,11 @@
         return RATING_LABELS.every((label) => texts.has(label));
     }
 
+    function isEmptyFeedbackChoice(label) {
+        const trimmed = String(label ?? '').trim();
+        return !trimmed || /^(?:-*\s*select\s*-*|none)$/i.test(trimmed);
+    }
+
     function resolveFeedbackComment(ratingLabel, userComment) {
         const trimmed = String(userComment ?? '').trim();
         if (trimmed) return trimmed;
@@ -324,6 +329,7 @@
         ACADEMIA_RATING_FIELDS,
         isAcademiaRatingFieldUrl,
         isValidRatingOptionsPayload,
+        isEmptyFeedbackChoice,
         resolveFeedbackComment,
         buildAcademiaEditBody,
         parseAcademiaEditResponse,
