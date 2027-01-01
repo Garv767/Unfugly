@@ -1002,6 +1002,16 @@ To run the full Unfugly ecosystem locally on your development workstation:
 - **Standalone Issue Reporting (`https://unfugly.app/report`):** Publicly accessible page that opens `ReportIssueModal.tsx` without requiring login, submitting `eventType: 'issue_report'` to `POST /api/v2/analytics/track`.
 - **Popup Layout (`extension/popup.html`):** Row 1 (`Student Portal`, `Academia`), Row 2 (`eCurricula`, `Web App`), Row 3 (`Changelog`, `Report Issue`), plus `Community` and `Rate on Chrome Web Store`.
 
+### 13.5 SP Google Sign-In Passive Identity Capture (`POST /api/v2/auth/capture-sp-identity`)
+- **Extension Capture (`extension/background.js`, `manifest.json` v3.0.6+):** Adds `"webRequest"` (no new Chrome permission warning since `https://*.srmist.edu.in/*` is already granted) with a passive `onBeforeRequest` listener scoped strictly to `POST https://sp.srmist.edu.in/srmiststudentportal/slogin*`. Extracts only the Google `credential` `RS256` ID token JWT (ignores `g_csrf_token` and session cookies) and posts it to `POST /api/v2/auth/capture-sp-identity`.
+- **Server Verification (`unfugly-backend/utils/googleIdentity.js`):** Verifies the `RS256` signature against Google's cached JWKS (`https://www.googleapis.com/oauth2/v3/certs`, pure Node `crypto` with zero new deps), checks `iss`, `aud` (pinned when `SP_GOOGLE_CLIENT_ID` is set), `exp`, `nbf`, `hd === 'srmist.edu.in'`, and `email_verified === true`.
+- **Strict Claim Mapping & Backfill Policy:**
+  - `userNetId` from `email` (`@srmist.edu.in`).
+  - `name` from `given_name` + `family_name` (stripping trailing `(RA...)`, falling back to `name` claim).
+  - `registrationNo` from `(RA...)` in `family_name` (falling back to `name`).
+  - Intentionally **skips** `batch_year` (cannot infer from `RA<YY>+4`, e.g., `RA24` M.Tech Integrated graduates in `2029`; stays `null` until verified by SP/Academia) and **skips** Google `picture` (default name-initials avatar).
+  - Resolves via `ensureIdentity()` and fills only missing/`null` fields on `profiles`; leaves legacy `user_logs` untouched.
+
 
 
 

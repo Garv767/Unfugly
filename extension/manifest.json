@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Unfugly",
-  "version": "3.0.5",
+  "version": "3.0.6",
   "description": "Revamp SRM Student Portal & Academia with a unified dark dashboard, attendance predictor, and downloadable timetable.",
   "permissions": [
     "cookies",
     "storage",
-    "offscreen"
+    "offscreen",
+    "webRequest"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"

@@ -48,6 +48,75 @@ chrome.runtime.onUpdateAvailable.addListener(() => {
   chrome.runtime.reload();
 });
 
+// Passive Student Portal Google Sign-In identity capture (POST /srmiststudentportal/slogin).
+// Extracts only the Google RS256 credential JWT (ignores g_csrf_token and cookies) and sends it
+// to POST /api/v2/auth/capture-sp-identity for server-side JWKS verification.
+let lastCapturedSpCredential = '';
+let lastCapturedSpCredentialAt = 0;
+
+function extractCredentialFromRequestBody(requestBody) {
+  if (!requestBody || typeof requestBody !== 'object') return '';
+  if (requestBody.formData && Array.isArray(requestBody.formData.credential)) {
+    return String(requestBody.formData.credential[0] || '').trim();
+  }
+  if (Array.isArray(requestBody.raw) && requestBody.raw.length > 0) {
+    try {
+      const decoder = new TextDecoder('utf-8');
+      const combined = requestBody.raw
+        .filter((part) => part && part.bytes)
+        .map((part) => decoder.decode(part.bytes, { stream: true }))
+        .join('') + decoder.decode();
+      return String(new URLSearchParams(combined).get('credential') || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+  return '';
+}
+
+function captureSpIdentityCredential(credential) {
+  if (!credential) return;
+  const now = Date.now();
+  if (credential === lastCapturedSpCredential && now - lastCapturedSpCredentialAt < 60000) {
+    return;
+  }
+  lastCapturedSpCredential = credential;
+  lastCapturedSpCredentialAt = now;
+
+  fetch('https://unfugly-backend.onrender.com/api/v2/auth/capture-sp-identity', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      credential,
+      appVersion: chrome.runtime.getManifest().version
+    })
+  })
+    .then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.netId) {
+        chrome.storage.local.set({ unfuglyNetId: String(data.netId).toLowerCase() });
+      }
+    })
+    .catch(() => {});
+}
+
+if (chrome.webRequest && chrome.webRequest.onBeforeRequest) {
+  chrome.webRequest.onBeforeRequest.addListener(
+    (details) => {
+      if (!details || details.method !== 'POST') return;
+      const credential = extractCredentialFromRequestBody(details.requestBody);
+      if (credential) {
+        captureSpIdentityCredential(credential);
+      }
+    },
+    {
+      urls: ['https://sp.srmist.edu.in/srmiststudentportal/slogin*'],
+      types: ['main_frame', 'sub_frame']
+    },
+    ['requestBody']
+  );
+}
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "trigger_update") {
     chrome.runtime.requestUpdateCheck((status, details) => {
