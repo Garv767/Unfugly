@@ -1011,7 +1011,7 @@ To run the full Unfugly ecosystem locally on your development workstation:
   - `registrationNo` from `(RA...)` in `family_name` (falling back to `name`).
   - Intentionally **skips** `batch_year` (cannot infer from `RA<YY>+4`, e.g., `RA24` M.Tech Integrated graduates in `2029`; stays `null` until verified by SP/Academia) and **skips** Google `picture` (default name-initials avatar).
   - Resolves via `ensureIdentity()` and fills only missing/`null` fields on `profiles`; leaves legacy `user_logs` untouched.
-  - Mints and returns a short-lived `extensionToken` (`signExtensionToken`, default `1h`, configurable via `EXTENSION_JWT_TTL` to align with SP idle session duration) stored by the extension in `chrome.storage.local` as `unfuglyExtensionToken`. Webapp PWA JWT TTL (`20d`) remains unchanged.
+  - Mints and returns an `extensionToken` (`signExtensionToken`, currently `24h`, pending shorter TTL decision) stored by the extension in `chrome.storage.local` as `unfuglyExtensionToken`. Webapp PWA JWT TTL (`20d`) remains unchanged.
 - **Extension Push Backfill (`POST /api/v2/sync/extension-push`):** Always invokes `ensureIdentity()` before updating `profiles` so stray legacy accounts (present only in `user_logs`) are healed on return. Applies fill-only-null updates for `name`, `registration_no`, `programme_branch`, and `batch_year` (validated `2000..2100`), updates `section` and `semester` (`1..12`) when changed, updates `last_seen_at`/`updated_at` even without `profileData`, and leaves `user_logs` untouched.
 
 
