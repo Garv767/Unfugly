@@ -32,9 +32,43 @@ interface VersionRelease {
 // (manifest-only releases without a version.txt commit are explicitly noted).
 const RELEASES: VersionRelease[] = [
   {
+    version: '3.0.6',
+    launchDate: 'Jan 1, 2027',
+    badge: 'Latest',
+    summary: 'Improved Student Portal identity linking.',
+    extension: [
+      {
+        title: 'Better Identity Linking',
+        description: 'Improved identity linking when signing in to Student Portal so your profile stays connected more reliably.',
+      },
+    ],
+  },
+  {
+    version: '3.0.5',
+    launchDate: 'Jan 1, 2027',
+    summary: 'Redesigned inline Feedback Fast-Track with Fill & submit and Autofill & Review, much faster filling, and Academia navbar fix.',
+    extension: [
+      {
+        title: 'Inline Feedback Cards (No Floating Popups)',
+        description: 'Feedback controls now sit directly inside the Academia and Student Portal feedback pages beside the existing details instead of floating over form fields, and wrap cleanly on narrower screens.',
+      },
+      {
+        title: 'Fill & submit and Autofill & Review',
+        description: 'Choose Fill & submit to complete feedback in a couple of seconds, or Autofill & Review to fill every rating and comment so you can verify before submitting yourself. Ratings default to Poor with smart preset comment placeholders.',
+      },
+      {
+        title: 'Much Faster Autofill & Cleaner Resets',
+        description: 'Feedback autofill is now much faster — down from ~25-30 seconds to just a few seconds on Academia. Reset clears fields cleanly, and already-completed feedback pages open without delay.',
+      },
+      {
+        title: 'Academia Navbar Resize Fix',
+        description: 'Fixed top navigation bar tabs overlapping notification and profile icons when resizing the browser window on Academia.',
+      },
+    ],
+  },
+  {
     version: '3.0.4',
     launchDate: 'Dec 30, 2026',
-    badge: 'Latest',
     summary: 'Elective polling assistant, Student Portal feedback fast-track, toast notifications, redesigned popup, and public changelog.',
     extension: [
       {
