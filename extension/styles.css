@@ -239,3 +239,40 @@ body {
   height: 50px;
   width: 50px;
 }
+
+/* Dark theme scrollbar and resizer for Feedback Fast-Track comment boxes */
+#ufb-acad-comment,
+#ufb-sp-comment {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #3f4663 #161822;
+}
+
+#ufb-acad-comment::-webkit-scrollbar,
+#ufb-sp-comment::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+#ufb-acad-comment::-webkit-scrollbar-track,
+#ufb-sp-comment::-webkit-scrollbar-track {
+  background: #161822;
+  border-radius: 8px;
+}
+
+#ufb-acad-comment::-webkit-scrollbar-thumb,
+#ufb-sp-comment::-webkit-scrollbar-thumb {
+  background: #3f4663;
+  border-radius: 8px;
+  border: 2px solid #161822;
+}
+
+#ufb-acad-comment::-webkit-scrollbar-thumb:hover,
+#ufb-sp-comment::-webkit-scrollbar-thumb:hover {
+  background: #566087;
+}
+
+#ufb-acad-comment::-webkit-resizer,
+#ufb-sp-comment::-webkit-resizer {
+  background: transparent;
+}

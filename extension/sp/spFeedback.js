@@ -418,8 +418,8 @@
             return btn;
         };
 
-        const instantBtn = makeActionBtn(`${BOLT_SVG}<span>Instant Fill (no review, 2-3s)</span>`, COLORS.accent, '#ffffff');
-        const autofillBtn = makeActionBtn(`${LIST_SVG}<span>Autofill (can review)</span>`, COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
+        const instantBtn = makeActionBtn(`${BOLT_SVG}<span>Fill &amp; submit</span>`, COLORS.accent, '#ffffff');
+        const autofillBtn = makeActionBtn(`${LIST_SVG}<span>Autofill &amp; Review</span>`, COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
         const resetBtn = makeActionBtn('Reset', COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
         resetBtn.style.display = 'none';
 

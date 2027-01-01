@@ -1832,8 +1832,8 @@ async function handleFeedbackPage() {
             return btn;
         };
 
-        const instantBtn = makeActionBtn(`${UNFUGLY_FB_BOLT_SVG}<span>Instant Fill (no review, 2-3s)</span>`, COLORS.accent, '#ffffff');
-        const autofillBtn = makeActionBtn(`${UNFUGLY_FB_LIST_SVG}<span>Autofill (can review)</span>`, COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
+        const instantBtn = makeActionBtn(`${UNFUGLY_FB_BOLT_SVG}<span>Fill &amp; submit</span>`, COLORS.accent, '#ffffff');
+        const autofillBtn = makeActionBtn(`${UNFUGLY_FB_LIST_SVG}<span>Autofill &amp; Review</span>`, COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
         const stopBtn = makeActionBtn('Stop', COLORS.red, '#11131b');
         const resetBtn = makeActionBtn('Reset', COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
 
@@ -1862,7 +1862,7 @@ async function handleFeedbackPage() {
                 case 'idle':
                     instantBtn.style.display = 'inline-flex';
                     autofillBtn.style.display = 'inline-flex';
-                    autofillBtn.innerHTML = `${UNFUGLY_FB_LIST_SVG}<span>Autofill (can review)</span>`;
+                    autofillBtn.innerHTML = `${UNFUGLY_FB_LIST_SVG}<span>Autofill &amp; Review</span>`;
                     stopBtn.style.display = 'none';
                     resetBtn.style.display = 'none';
                     setControlsLocked(false);
