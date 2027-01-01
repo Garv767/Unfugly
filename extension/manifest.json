@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unfugly",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "Revamp SRM Student Portal & Academia with a unified dark dashboard, attendance predictor, and downloadable timetable.",
   "permissions": [
     "cookies",
@@ -19,7 +19,7 @@
   "content_scripts": [
     {
       "matches": ["https://academia.srmist.edu.in/*", "https://creatorapp.zoho.com/srm_university/*"],
-      "js": ["academia/pollingNetworkHook.js"],
+      "js": ["academia/pollingNetworkHook.js", "academia/feedbackNetworkHook.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
@@ -33,6 +33,7 @@
         "api/attendance.js",
         "api/calendar.js",
         "common/storageSchema.js",
+        "common/feedbackFastTrack.js",
         "common/editTimetable.js",
         "common/predict.js",
         "academia/analytics.js",
@@ -52,6 +53,7 @@
         "utils/logger.js",
         "lib/html2canvas.min.js",
         "common/storageSchema.js",
+        "common/feedbackFastTrack.js",
         "common/editTimetable.js",
         "common/predict.js",
         "sp/sp_content.js",

@@ -1243,12 +1243,28 @@ async function handleAttendancePage() {
 }
 
 
-//Feedback functions
+// Feedback Fast-Track (in-page card, Instant Fill direct /edit POST, and cached Autofill)
 
-// Stop flag — set to true to halt automation mid-fill
 const unfuglyFill = { stopped: false };
 
-const FEEDBACK_BATCH_SIZE = 10; // Number of subject rows to process concurrently
+const unfuglyFeedbackState = {
+    listenersBound: false,
+    latestSnapshot: null,
+    pendingSubmitWaiters: new Map(),
+    submitSeq: 0,
+    heroRowParent: null,
+    heroRowNextSibling: null,
+    regGroup: null,
+    plainGroup: null,
+    isSubmitting: false,
+    isSubmitted: false
+};
+
+const UNFUGLY_FB_CLOSE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const UNFUGLY_FB_BOLT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+const UNFUGLY_FB_LIST_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+const UNFUGLY_FB_EDIT_URL = 'https://academia.srmist.edu.in/srm_university/academia-academic-services/form/Student_Feedback_Form/edit';
+const UNFUGLY_FB_GUARD_PREFIX = 'unfuglyAcadFeedbackDone_';
 
 const FEEDBACK_FIELDS = [
     'zc-Enter_Your_Feedback_Here_Theory-Punctuality',                                                       //T01
@@ -1286,47 +1302,154 @@ const COMMENT_FIELDS = [
     'zc-Enter_Your_Feedback_Here_Practical-Comments'
 ];
 
-async function fillSelect2Dropdown(sub, fieldIdentifier, targetValue) {
+function recordAcademiaFeedbackIncrement(pkValue) {
+    const fb = window.UnfuglyFeedback;
+    const guardKey = `${UNFUGLY_FB_GUARD_PREFIX}${pkValue || 'active'}`;
+    const allowed = fb && typeof fb.claimIncrementOnce === 'function'
+        ? fb.claimIncrementOnce(sessionStorage, guardKey)
+        : true;
+    if (!allowed) return;
+
+    let netId = '';
+    try {
+        if (typeof getNetId === 'function') {
+            netId = String(getNetId() || '').trim().toLowerCase();
+        }
+    } catch (_) {}
+
+    try {
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+            chrome.runtime.sendMessage({
+                action: 'increment_feedback_count',
+                source: 'academia_extension',
+                netId
+            }, () => {
+                void chrome.runtime.lastError;
+            });
+        }
+    } catch (_) {}
+}
+
+function bindFeedbackNetworkListeners() {
+    if (unfuglyFeedbackState.listenersBound) return;
+    unfuglyFeedbackState.listenersBound = true;
+
+    window.addEventListener('unfugly:feedback-workflow-captured', (ev) => {
+        const detail = ev && ev.detail;
+        if (detail && detail.body) {
+            unfuglyFeedbackState.latestSnapshot = detail;
+        }
+    });
+
+    window.addEventListener('unfugly:feedback-submit-result', (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !detail.requestId) return;
+        const waiter = unfuglyFeedbackState.pendingSubmitWaiters.get(detail.requestId);
+        if (waiter) {
+            unfuglyFeedbackState.pendingSubmitWaiters.delete(detail.requestId);
+            waiter(detail);
+        }
+    });
+
+    window.addEventListener('unfugly:feedback-edit-response', (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !window.UnfuglyFeedback) return;
+        const parsed = window.UnfuglyFeedback.parseAcademiaEditResponse(
+            detail.status,
+            detail.ok,
+            detail.responseText
+        );
+        if (parsed.success) {
+            recordAcademiaFeedbackIncrement(detail.pkValue || unfuglyFeedbackState.latestSnapshot?.pkValue || 'manual');
+        }
+    });
+}
+
+function requestAcademiaFeedbackSnapshot(timeoutMs = 250) {
+    if (unfuglyFeedbackState.latestSnapshot && unfuglyFeedbackState.latestSnapshot.body) {
+        return Promise.resolve(unfuglyFeedbackState.latestSnapshot);
+    }
+    return new Promise((resolve) => {
+        let done = false;
+        const onCaptured = (ev) => {
+            if (done) return;
+            const detail = ev && ev.detail;
+            if (detail && detail.body) {
+                done = true;
+                window.removeEventListener('unfugly:feedback-workflow-captured', onCaptured);
+                resolve(detail);
+            }
+        };
+        window.addEventListener('unfugly:feedback-workflow-captured', onCaptured);
+        window.dispatchEvent(new CustomEvent('unfugly:feedback-request-snapshot'));
+        setTimeout(() => {
+            if (done) return;
+            done = true;
+            window.removeEventListener('unfugly:feedback-workflow-captured', onCaptured);
+            resolve(unfuglyFeedbackState.latestSnapshot);
+        }, timeoutMs);
+    });
+}
+
+function sendAcademiaInstantSubmit(editUrl, body) {
+    return new Promise((resolve) => {
+        const requestId = `ufb_acad_${Date.now()}_${++unfuglyFeedbackState.submitSeq}`;
+        const timer = setTimeout(() => {
+            if (unfuglyFeedbackState.pendingSubmitWaiters.has(requestId)) {
+                unfuglyFeedbackState.pendingSubmitWaiters.delete(requestId);
+                resolve({ status: 0, ok: false, responseText: '', error: 'Request timed out. Please try again.' });
+            }
+        }, 15000);
+
+        unfuglyFeedbackState.pendingSubmitWaiters.set(requestId, (detail) => {
+            clearTimeout(timer);
+            resolve(detail);
+        });
+
+        window.dispatchEvent(new CustomEvent('unfugly:feedback-submit-command', {
+            detail: { requestId, url: editUrl, body }
+        }));
+    });
+}
+
+async function fillSelect2Dropdown(sub, fieldIdentifier, targetValue, allowRetry = true) {
     const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    if (unfuglyFill.stopped) return;
+    if (unfuglyFill.stopped) return false;
 
     const container = sub.querySelector(`.select2-container.${fieldIdentifier}`);
-    if (!container) return;
+    if (!container) return false;
 
     const opener = container.querySelector('a.select2-choice');
-    if (!opener) return;
+    if (!opener) return false;
 
-    // Read the select2 numeric ID from the already-rendered span BEFORE opening.
-    // This avoids any risk of the span disappearing after mousedown.
     const chosenSpan = opener.querySelector('span.select2-chosen');
-    if (!chosenSpan) return;
+    if (!chosenSpan) return false;
     const select2Id = chosenSpan.id.replace('select2-chosen-', '');
 
-    // Open the dropdown
+    if (chosenSpan.textContent.trim() === targetValue) return true;
+
     opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
 
-    // Poll until Select2 renders the results list AND populates it with options.
-    // Fixed delays are unreliable on slow machines — polling is the correct approach.
+    // Options are served from the 1-call fieldoptions cache after the first fetch
     let resultsList = null;
     let options = [];
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 80; attempt++) {
         if (unfuglyFill.stopped) {
-            opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); // close
-            return;
+            opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            return false;
         }
         resultsList = document.getElementById(`select2-results-${select2Id}`);
         if (resultsList) {
             options = resultsList.querySelectorAll('li.select2-results-dept-0');
             if (options.length > 0) break;
         }
-        await delay(100); // check every 100ms, up to 3s total
+        await delay(25);
     }
 
     if (!resultsList || options.length === 0) {
-        console.warn(`fillSelect2Dropdown: results never loaded for ${fieldIdentifier}`);
-        opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); // close
-        return;
+        opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        return allowRetry ? fillSelect2Dropdown(sub, fieldIdentifier, targetValue, false) : false;
     }
 
     let matched = false;
@@ -1340,11 +1463,15 @@ async function fillSelect2Dropdown(sub, fieldIdentifier, targetValue) {
     }
 
     if (!matched) {
-        console.warn(`fillSelect2Dropdown: "${targetValue}" not in options for ${fieldIdentifier}`);
-        opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); // close
+        opener.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        return false;
     }
 
-    await delay(150); // brief settle time after selection
+    await delay(30);
+    if (chosenSpan.textContent.trim() !== targetValue && allowRetry && !unfuglyFill.stopped) {
+        return fillSelect2Dropdown(sub, fieldIdentifier, targetValue, false);
+    }
+    return chosenSpan.textContent.trim() === targetValue;
 }
 
 // Fill all fields for a single subject block (called in parallel across subjects)
@@ -1354,10 +1481,9 @@ async function fillSubjectBlock(sub, targetValue, onFieldDone) {
     for (const field of FEEDBACK_FIELDS) {
         if (unfuglyFill.stopped) return;
         await fillSelect2Dropdown(sub, field, targetValue);
-        // Wait for Select2 selection to be reflected in DOM before counting
-        await delay(100);
+        await delay(20);
         if (onFieldDone) onFieldDone();
-        await delay(200);
+        await delay(30);
     }
 }
 
@@ -1376,229 +1502,307 @@ async function fillCommentsBlock(sub, commentText, onFieldDone) {
     }
 }
 
-async function fillSubject(targetValue, commentText, batchSize, onProgress) {
-    const subs = [...document.querySelectorAll('div.subformRow.clearfix > div.mono-column.column-block > div.formColumn.first-column')];
-    const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
-    // Phase 1: Select2 Dropdowns
-    for (let i = 0; i < subs.length; i += batchSize) {
-        if (unfuglyFill.stopped) break;
-        const batch = subs.slice(i, i + batchSize);
-        await Promise.all(batch.map(sub => fillSubjectBlock(sub, targetValue, onProgress)));
-        if (!unfuglyFill.stopped) await delay(400);
-    }
-
-    // Phase 2: Comments (after all dropdowns in previous batches are likely done)
-    if (!unfuglyFill.stopped && commentText) {
-        for (let i = 0; i < subs.length; i += batchSize) {
-            if (unfuglyFill.stopped) break;
-            const batch = subs.slice(i, i + batchSize);
-            await Promise.all(batch.map(sub => fillCommentsBlock(sub, commentText, onProgress)));
-            if (!unfuglyFill.stopped) await delay(200);
-        }
-    }
-}
-
 function removeUnfuglyFeedbackPanel() {
-    const panel = document.getElementById('unfugly-feedback-panel');
-    if (panel) panel.remove();
+    const heroRow = document.getElementById('unfugly-feedback-hero-row');
+    if (heroRow && heroRow.parentNode) {
+        const parent = unfuglyFeedbackState.heroRowParent || heroRow.parentNode;
+        const refNode = heroRow;
+        if (unfuglyFeedbackState.regGroup && unfuglyFeedbackState.regGroup.parentNode !== parent) {
+            parent.insertBefore(unfuglyFeedbackState.regGroup, refNode);
+        }
+        if (unfuglyFeedbackState.plainGroup && unfuglyFeedbackState.plainGroup.parentNode !== parent) {
+            parent.insertBefore(unfuglyFeedbackState.plainGroup, refNode);
+        }
+        heroRow.remove();
+    } else {
+        const panel = document.getElementById('unfugly-feedback-panel');
+        if (panel) panel.remove();
+    }
+    unfuglyFeedbackState.heroRowParent = null;
+    unfuglyFeedbackState.heroRowNextSibling = null;
+    unfuglyFeedbackState.regGroup = null;
+    unfuglyFeedbackState.plainGroup = null;
+    unfuglyFeedbackState.isSubmitting = false;
+    unfuglyFeedbackState.isSubmitted = false;
 }
 
-/**Handles the feedback page */
+/** Handles the Academia #Course_Feedback page with an inline card beside the 12-parameter list */
 async function handleFeedbackPage() {
+    bindFeedbackNetworkListeners();
     if (document.getElementById('unfugly-feedback-panel')) return;
+
+    const fb = window.UnfuglyFeedback;
+    if (!fb) {
+        console.error('UnfuglyFeedback helper missing.');
+        return;
+    }
+
     try {
-        await waitForElement(document, 'div.row > form > div.formContainer > div > div.mono-column.column-block > div.formColumn.first-column > div.form-group.clearfix.zc-Registration_Number-group');
-        // Give Zoho a moment to initialize all Select2 dropdowns across the rows
-        await new Promise(r => setTimeout(r, 1000));
+        const regGroup = await waitForElement(
+            document,
+            'div.row > form > div.formContainer > div > div.mono-column.column-block > div.formColumn.first-column > div.form-group.clearfix.zc-Registration_Number-group'
+        );
+        if (document.getElementById('unfugly-feedback-panel')) return;
+
+        // Trigger late snapshot pickup immediately in case workflow fired before content.js attached
+        window.dispatchEvent(new CustomEvent('unfugly:feedback-request-snapshot'));
+
+        const colOne = regGroup.parentElement;
+        const plainGroup = colOne ? colOne.querySelector('div.zc-plain1-group') : null;
+        if (!colOne) return;
 
         const COLORS = {
-            bg: '#1a1a2e',
-            accent: '#337ab7',
+            bg: '#161822',
+            surface: '#202333',
+            border: '#2e334a',
+            accent: '#1E88E5',
+            accentHover: '#2b95f0',
+            secondaryBg: '#2b3045',
             yellow: '#FBC02D',
             red: '#E57373',
-            green: '#81C784',
-            text: '#e0e0e0',
-            muted: '#aaa'
+            green: '#66BB6A',
+            text: '#eef0f6',
+            muted: '#9ca3b8'
         };
+
+        const heroRow = document.createElement('div');
+        heroRow.id = 'unfugly-feedback-hero-row';
+        heroRow.style.cssText = 'display:flex; flex-wrap:wrap; align-items:flex-start; gap:20px; width:100%; margin-bottom:14px; box-sizing:border-box;';
+
+        const leftCol = document.createElement('div');
+        leftCol.id = 'unfugly-feedback-left-col';
+        leftCol.style.cssText = 'flex:1 1 320px; min-width:0;';
+
+        colOne.insertBefore(heroRow, regGroup);
+        leftCol.appendChild(regGroup);
+        if (plainGroup && plainGroup.parentElement === colOne) {
+            leftCol.appendChild(plainGroup);
+        }
+        heroRow.appendChild(leftCol);
+
+        unfuglyFeedbackState.heroRowParent = colOne;
+        unfuglyFeedbackState.regGroup = regGroup;
+        unfuglyFeedbackState.plainGroup = plainGroup;
 
         const panel = document.createElement('div');
         panel.id = 'unfugly-feedback-panel';
         panel.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 2147483647;
-            background-color: ${COLORS.bg};
+            flex: 1 1 380px;
+            max-width: 500px;
+            min-width: 280px;
+            box-sizing: border-box;
+            background: linear-gradient(160deg, ${COLORS.bg} 0%, #11131b 100%);
             color: ${COLORS.text};
             padding: 18px;
-            border-radius: 10px;
-            border-left: 5px solid ${COLORS.accent};
-            width: 360px;
-            font-family: sans-serif;
+            border-radius: 12px;
+            border: 1px solid ${COLORS.border};
+            border-left: 4px solid ${COLORS.accent};
+            font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             display: flex;
             flex-direction: column;
-            gap: 14px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            gap: 12px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
         `;
+
+        const reopenBtn = document.createElement('button');
+        reopenBtn.type = 'button';
+        reopenBtn.textContent = 'Open Feedback Fast-Track';
+        reopenBtn.style.cssText = `display:none; align-self:flex-start; background:${COLORS.bg}; color:${COLORS.text}; border:1px solid ${COLORS.border}; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:600; cursor:pointer; font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;`;
+        reopenBtn.onclick = () => {
+            reopenBtn.style.display = 'none';
+            panel.style.display = 'flex';
+        };
 
         // HEADER
         const header = document.createElement('div');
-        header.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
-        header.innerHTML = `<span style="font-weight:bold; font-size:15px; letter-spacing:0.5px;">FEEDBACK FAST-TRACK</span>`;
+        header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px;';
+        header.innerHTML = `<span style="font-weight:700; font-size:14px; letter-spacing:0.4px; color:${COLORS.text};">FEEDBACK FAST-TRACK</span>`;
 
-        const closeBtn = document.createElement('span');
-        closeBtn.textContent = 'X';
-        closeBtn.style.cssText = 'cursor:pointer; padding:4px; opacity:0.7; transition:opacity 0.2s;';
-        closeBtn.onmouseover = () => closeBtn.style.opacity = '1';
-        closeBtn.onmouseout = () => closeBtn.style.opacity = '0.7';
-        closeBtn.onclick = () => removeUnfuglyFeedbackPanel();
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.title = 'Minimize';
+        closeBtn.setAttribute('aria-label', 'Minimize Feedback Fast-Track');
+        closeBtn.innerHTML = UNFUGLY_FB_CLOSE_SVG;
+        closeBtn.style.cssText = `display:inline-flex; align-items:center; justify-content:center; background:transparent; border:none; color:${COLORS.muted}; cursor:pointer; padding:4px; border-radius:4px;`;
+        closeBtn.onclick = () => {
+            panel.style.display = 'none';
+            reopenBtn.style.display = 'inline-flex';
+        };
         header.appendChild(closeBtn);
         panel.appendChild(header);
 
-        // CONFIG SECTION
-        const configGrid = document.createElement('div');
-        configGrid.style.cssText = 'display:grid; grid-template-columns: 1fr 1fr; gap:12px;';
-
-        // Rating
+        // RATING
         const ratingCol = document.createElement('div');
-        ratingCol.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
-        ratingCol.innerHTML = `<label style="font-size:11px; color:${COLORS.muted}; font-weight:bold; text-transform:uppercase;">Rating</label>`;
+        ratingCol.style.cssText = 'display:flex; flex-direction:column; gap:5px;';
+        const ratingLabel = document.createElement('label');
+        ratingLabel.htmlFor = 'ufb-acad-rating';
+        ratingLabel.textContent = 'Rating';
+        ratingLabel.style.cssText = `font-size:11px; color:${COLORS.muted}; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;`;
+
         const ratingSelect = document.createElement('select');
-        ratingSelect.style.cssText = `background:#2d2d44; color:white; border:1px solid #444; border-radius:4px; padding:6px; font-size:12px; outline:none;`;
-        ['Excellent', 'Very Good', 'Good', 'Average', 'Poor'].forEach(v => {
-            const o = document.createElement('option');
-            o.value = o.textContent = v;
-            ratingSelect.appendChild(o);
+        ratingSelect.id = 'ufb-acad-rating';
+        ratingSelect.style.cssText = `background:${COLORS.surface}; color:${COLORS.text}; border:1px solid ${COLORS.border}; border-radius:8px; padding:8px 10px; font-size:13px; outline:none; cursor:pointer;`;
+        fb.RATING_LABELS.forEach((label) => {
+            const option = document.createElement('option');
+            option.value = label;
+            option.textContent = label;
+            if (label === fb.DEFAULT_RATING) option.selected = true;
+            ratingSelect.appendChild(option);
         });
+
+        const defaultNote = document.createElement('span');
+        defaultNote.textContent = fb.DEFAULT_RATING_NOTE;
+        defaultNote.style.cssText = `font-size:11px; color:${COLORS.muted}; font-style:italic;`;
+
+        ratingCol.appendChild(ratingLabel);
         ratingCol.appendChild(ratingSelect);
-        configGrid.appendChild(ratingCol);
+        ratingCol.appendChild(defaultNote);
+        panel.appendChild(ratingCol);
 
-        panel.appendChild(configGrid);
-
-        // Comment
+        // COMMENTS
         const commentBox = document.createElement('div');
-        commentBox.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
-        commentBox.innerHTML = `<label style="font-size:11px; color:${COLORS.muted}; font-weight:bold; text-transform:uppercase;">Comments</label>`;
+        commentBox.style.cssText = 'display:flex; flex-direction:column; gap:5px;';
+        const commentLabel = document.createElement('label');
+        commentLabel.htmlFor = 'ufb-acad-comment';
+        commentLabel.textContent = 'Comments';
+        commentLabel.style.cssText = `font-size:11px; color:${COLORS.muted}; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;`;
+
         const commentInput = document.createElement('textarea');
-        commentInput.placeholder = 'Automated feedback comments...';
+        commentInput.id = 'ufb-acad-comment';
         commentInput.rows = 2;
-        commentInput.style.cssText = `background:#2d2d44; color:white; border:1px solid #444; border-radius:4px; padding:8px; font-size:12px; resize:none; outline:none;`;
+        commentInput.style.cssText = `background:${COLORS.surface}; color:${COLORS.text}; border:1px solid ${COLORS.border}; border-radius:8px; padding:9px 10px; font-size:12.5px; line-height:1.4; resize:vertical; outline:none; font-family:inherit;`;
+        const syncCommentPlaceholder = () => {
+            commentInput.placeholder = fb.PRESET_COMMENTS[ratingSelect.value] || fb.PRESET_COMMENTS[fb.DEFAULT_RATING];
+        };
+        syncCommentPlaceholder();
+        ratingSelect.addEventListener('change', syncCommentPlaceholder);
+
+        commentBox.appendChild(commentLabel);
         commentBox.appendChild(commentInput);
         panel.appendChild(commentBox);
 
-        // STATUS SECTION
+        // STATUS
         const statusRow = document.createElement('div');
-        statusRow.style.cssText = 'display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #333; padding-top:12px;';
-
-        const progContainer = document.createElement('div');
-        progContainer.style.cssText = 'display:flex; flex-direction:column; gap:2px;';
+        statusRow.style.cssText = `display:flex; justify-content:space-between; align-items:center; border-top:1px solid ${COLORS.border}; padding-top:10px; gap:8px;`;
         const progLabel = document.createElement('span');
         progLabel.textContent = 'Ready';
-        progLabel.style.cssText = `font-size:12px; font-weight:bold; color:${COLORS.muted};`;
-        progContainer.appendChild(progLabel);
-        statusRow.appendChild(progContainer);
+        progLabel.style.cssText = `font-size:12px; font-weight:600; color:${COLORS.muted};`;
+        statusRow.appendChild(progLabel);
         panel.appendChild(statusRow);
 
-        // ACTION BUTTONS
+        // SIDE-BY-SIDE PRIMARY ACTIONS
         const actionRow = document.createElement('div');
-        actionRow.style.cssText = 'display:flex; gap:8px;';
+        actionRow.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px;';
 
-        const createBtn = (text, bg, textColor = '#1a1a2e') => {
-            const b = document.createElement('button');
-            b.textContent = text;
-            b.style.cssText = `background:${bg}; color:${textColor}; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:13px; flex:1; transition:filter 0.2s;`;
-            b.onmouseover = () => b.style.filter = 'brightness(1.1)';
-            b.onmouseout = () => b.style.filter = 'brightness(1)';
-            return b;
+        const makeActionBtn = (html, bg, color, border = 'none') => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.innerHTML = html;
+            btn.style.cssText = `display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:1 1 165px; min-height:38px; background:${bg}; color:${color}; border:${border}; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; font-size:12px; transition:filter 0.15s ease, opacity 0.15s ease;`;
+            btn.onmouseover = () => { if (!btn.disabled) btn.style.filter = 'brightness(1.08)'; };
+            btn.onmouseout = () => { btn.style.filter = 'none'; };
+            return btn;
         };
 
-        const startBtn = createBtn('Start Autofill', '#d1d1e0');
-        startBtn.style.color = '#1a1a2e';
-        const stopBtn = createBtn('Stop', COLORS.red);
-        const resetBtn = createBtn('Reset', COLORS.red);
+        const instantBtn = makeActionBtn(`${UNFUGLY_FB_BOLT_SVG}<span>Instant Fill (no review, 2-3s)</span>`, COLORS.accent, '#ffffff');
+        const autofillBtn = makeActionBtn(`${UNFUGLY_FB_LIST_SVG}<span>Autofill (can review)</span>`, COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
+        const stopBtn = makeActionBtn('Stop', COLORS.red, '#11131b');
+        const resetBtn = makeActionBtn('Reset', COLORS.secondaryBg, COLORS.text, `1px solid ${COLORS.border}`);
 
         stopBtn.style.display = 'none';
         resetBtn.style.display = 'none';
 
-        actionRow.appendChild(startBtn);
+        actionRow.appendChild(instantBtn);
+        actionRow.appendChild(autofillBtn);
         actionRow.appendChild(stopBtn);
         actionRow.appendChild(resetBtn);
         panel.appendChild(actionRow);
 
-        // STATE LOGIC
-        let currentSubjectIndex = 0;
-        let isCommentPhase = false;
+        const setControlsLocked = (locked) => {
+            instantBtn.disabled = locked;
+            autofillBtn.disabled = locked;
+            ratingSelect.disabled = locked;
+            commentInput.disabled = locked;
+            instantBtn.style.opacity = locked ? '0.6' : '1';
+            autofillBtn.style.opacity = locked ? '0.6' : '1';
+            instantBtn.style.cursor = locked ? 'not-allowed' : 'pointer';
+            autofillBtn.style.cursor = locked ? 'not-allowed' : 'pointer';
+        };
 
-        const setUIState = (state) => {
-            switch (state) {
+        const setUIState = (nextState, message) => {
+            switch (nextState) {
                 case 'idle':
-                    startBtn.style.display = 'block';
-                    startBtn.textContent = 'Start Autofill';
-                    startBtn.style.background = '#d1d1e0';
-                    startBtn.style.color = '#1a1a2e';
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'inline-flex';
+                    autofillBtn.innerHTML = `${UNFUGLY_FB_LIST_SVG}<span>Autofill (can review)</span>`;
                     stopBtn.style.display = 'none';
                     resetBtn.style.display = 'none';
+                    setControlsLocked(false);
                     panel.style.borderLeftColor = COLORS.accent;
-                    progLabel.textContent = 'Ready';
+                    progLabel.textContent = message || 'Ready';
                     progLabel.style.color = COLORS.muted;
                     break;
+                case 'submitting':
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'inline-flex';
+                    stopBtn.style.display = 'none';
+                    resetBtn.style.display = 'none';
+                    setControlsLocked(true);
+                    panel.style.borderLeftColor = COLORS.yellow;
+                    progLabel.textContent = message || 'Submitting...';
+                    progLabel.style.color = COLORS.yellow;
+                    break;
                 case 'running':
-                    startBtn.style.display = 'none';
-                    stopBtn.style.display = 'block';
+                    instantBtn.style.display = 'none';
+                    autofillBtn.style.display = 'none';
+                    stopBtn.style.display = 'inline-flex';
                     resetBtn.style.display = 'none';
                     panel.style.borderLeftColor = COLORS.yellow;
-                    progLabel.textContent = 'Running';
+                    progLabel.textContent = message || 'Filling...';
                     progLabel.style.color = COLORS.yellow;
                     break;
                 case 'stopped':
-                    startBtn.style.display = 'block';
-                    startBtn.textContent = 'Resume';
-                    startBtn.style.background = COLORS.yellow;
-                    startBtn.style.color = '#1a1a2e';
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'inline-flex';
+                    autofillBtn.innerHTML = `${UNFUGLY_FB_LIST_SVG}<span>Resume Autofill</span>`;
                     stopBtn.style.display = 'none';
-                    resetBtn.style.display = 'block';
+                    resetBtn.style.display = 'inline-flex';
+                    setControlsLocked(false);
                     panel.style.borderLeftColor = COLORS.yellow;
-                    progLabel.textContent = 'Paused';
+                    progLabel.textContent = message || 'Paused';
                     progLabel.style.color = COLORS.yellow;
                     break;
-                case 'finished':
-                    startBtn.style.display = 'none';
+                case 'readyToReview':
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'none';
                     stopBtn.style.display = 'none';
-                    resetBtn.style.display = 'block';
+                    resetBtn.style.display = 'inline-flex';
+                    setControlsLocked(false);
                     panel.style.borderLeftColor = COLORS.green;
-                    progLabel.textContent = 'Finished';
+                    progLabel.textContent = message || 'Ready to review - click Submit below';
                     progLabel.style.color = COLORS.green;
                     break;
+                case 'submitted':
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'inline-flex';
+                    stopBtn.style.display = 'none';
+                    resetBtn.style.display = 'none';
+                    setControlsLocked(true);
+                    panel.style.borderLeftColor = COLORS.green;
+                    progLabel.textContent = message || 'Feedback submitted';
+                    progLabel.style.color = COLORS.green;
+                    break;
+                case 'error':
+                    instantBtn.style.display = 'inline-flex';
+                    autofillBtn.style.display = 'inline-flex';
+                    stopBtn.style.display = 'none';
+                    resetBtn.style.display = 'none';
+                    setControlsLocked(false);
+                    panel.style.borderLeftColor = COLORS.red;
+                    progLabel.textContent = message || 'Error occurred';
+                    progLabel.style.color = COLORS.red;
+                    break;
             }
-        };
-
-        const generateTaskList = () => {
-            const tasks = [];
-            const allSubs = document.querySelectorAll('div.subformRow');
-
-            allSubs.forEach(sub => {
-                // Dropdowns
-                FEEDBACK_FIELDS.forEach(f => {
-                    const container = sub.querySelector(`.select2-container.${f}`);
-                    if (container) {
-                        const chosenSpan = container.querySelector('.select2-chosen');
-                        const isFilled = chosenSpan && chosenSpan.textContent.trim() !== 'Select' && chosenSpan.textContent.trim() !== '';
-                        if (!isFilled) {
-                            tasks.push({ sub, field: f, type: 'dropdown' });
-                        }
-                    }
-                });
-
-                // Comments
-                COMMENT_FIELDS.forEach(f => {
-                    const textarea = sub.querySelector(`textarea.${f}`);
-                    if (textarea && textarea.value.trim() === '') {
-                        tasks.push({ sub, field: f, type: 'comment' });
-                    }
-                });
-            });
-            return tasks;
         };
 
         stopBtn.onclick = (e) => {
@@ -1613,84 +1817,109 @@ async function handleFeedbackPage() {
             setUIState('idle');
         };
 
-        startBtn.onclick = async (e) => {
+        instantBtn.onclick = async (e) => {
             e.preventDefault();
+            if (unfuglyFeedbackState.isSubmitting || unfuglyFeedbackState.isSubmitted) return;
+
+            unfuglyFeedbackState.isSubmitting = true;
+            setUIState('submitting', 'Submitting feedback...');
+
+            try {
+                const snapshot = await requestAcademiaFeedbackSnapshot(300);
+                if (!snapshot || !snapshot.body) {
+                    throw new Error('Reload #Course_Feedback to capture form data.');
+                }
+
+                const built = fb.buildAcademiaEditBody(
+                    snapshot.body,
+                    ratingSelect.value,
+                    commentInput.value
+                );
+
+                const result = await sendAcademiaInstantSubmit(UNFUGLY_FB_EDIT_URL, built.body);
+                const parsed = fb.parseAcademiaEditResponse(
+                    result.status,
+                    result.ok,
+                    result.responseText
+                );
+
+                if (!parsed.success) {
+                    throw new Error(result.error || parsed.message || 'Feedback submission failed.');
+                }
+
+                unfuglyFeedbackState.isSubmitted = true;
+                recordAcademiaFeedbackIncrement(built.pkValue);
+                setUIState('submitted', parsed.message || 'Feedback submitted');
+                if (typeof displayInfoMessage === 'function') {
+                    displayInfoMessage('Feedback submitted successfully.', 4000, 'success');
+                }
+            } catch (err) {
+                setUIState('error', err.message || 'Submission failed.');
+                if (typeof displayInfoMessage === 'function') {
+                    displayInfoMessage(err.message || 'Feedback submission failed.', 5000, 'error');
+                }
+            } finally {
+                unfuglyFeedbackState.isSubmitting = false;
+            }
+        };
+
+        autofillBtn.onclick = async (e) => {
+            e.preventDefault();
+            if (unfuglyFeedbackState.isSubmitting || unfuglyFeedbackState.isSubmitted) return;
+
             unfuglyFill.stopped = false;
-            setUIState('running');
+            setUIState('running', 'Filling (review before Submit)...');
 
             const ratingValue = ratingSelect.value;
-            const commentValue = commentInput.value;
-            const batchSize = 16;
+            const resolvedComment = fb.resolveFeedbackComment(ratingValue, commentInput.value);
             const delay = (ms) => new Promise(res => setTimeout(res, ms));
 
             try {
-                // SUBJECT-BASED BATCHING (Stable)
                 let allSubs = Array.from(document.querySelectorAll('div.subformRow'));
-
-                // Resume logic: Only process subjects that have at least one empty field
                 allSubs = allSubs.filter(sub => {
                     const hasEmptyDropdown = FEEDBACK_FIELDS.some(f => {
                         const c = sub.querySelector(`.select2-container.${f}`);
                         const chosen = c?.querySelector('.select2-chosen')?.textContent.trim();
                         return !chosen || chosen === 'Select' || chosen === '';
                     });
-                    const hasEmptyComment = commentValue && COMMENT_FIELDS.some(f => {
+                    const hasEmptyComment = COMMENT_FIELDS.some(f => {
                         const t = sub.querySelector(`textarea.${f}`);
                         return t && t.value.trim() === '';
                     });
                     return hasEmptyDropdown || hasEmptyComment;
                 });
 
+                const batchSize = 16;
                 for (let i = 0; i < allSubs.length; i += batchSize) {
                     if (unfuglyFill.stopped) break;
                     const batch = allSubs.slice(i, i + batchSize);
 
-                    // Process a batch of subjects in parallel
                     await Promise.all(batch.map(async (sub) => {
-                        // Start comments filling in parallel with dropdowns (Comments don't use Select2)
-                        const commentsPromise = commentValue ? fillCommentsBlock(sub, commentValue) : Promise.resolve();
-
-                        // Dropdowns must be sequential within a single row to avoid Select2 conflicts
+                        const commentsPromise = fillCommentsBlock(sub, resolvedComment);
                         await fillSubjectBlock(sub, ratingValue);
                         await commentsPromise;
                     }));
 
                     if (!unfuglyFill.stopped && i + batchSize < allSubs.length) {
-                        await delay(400);
+                        await delay(80);
                     }
                 }
 
                 if (!unfuglyFill.stopped) {
-                    setUIState('finished');
-                    const successCount = allSubs.length;
-                    if (successCount > 0) {
-                        const BACKEND = 'https://unfugly-backend.onrender.com';
-                        backgroundFetch(`${BACKEND}/api/v1/feedback/increment`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ count: successCount })
-                        }).then(res => {
-                            if (res.ok) {
-                                console.log(`[Unfugly] Successfully counted ${successCount} feedback submissions on backend.`);
-                            } else {
-                                console.warn(`[Unfugly] Failed to increment feedback count: ${res.status}`);
-                            }
-                        }).catch(err => {
-                            console.error(`[Unfugly] Failed to request feedback increment:`, err);
-                        });
+                    setUIState('readyToReview');
+                    const submitBtn = document.querySelector('input.zc-live-primary-btn[name="update"], input.zc-live-primary-btn[name="submit"]');
+                    if (submitBtn && typeof submitBtn.scrollIntoView === 'function') {
+                        submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     }
                 }
             } catch (err) {
                 console.error('Autofill Error:', err);
-                setUIState('stopped');
-                progLabel.textContent = 'Error Occurred';
-                progLabel.style.color = COLORS.red;
+                setUIState('error', 'Autofill error occurred');
             }
         };
 
-        document.body.appendChild(panel);
+        heroRow.appendChild(panel);
+        heroRow.appendChild(reopenBtn);
     } catch (error) {
         console.error('handleFeedbackPage init error:', error);
     }
