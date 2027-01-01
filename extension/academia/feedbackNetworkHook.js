@@ -343,6 +343,13 @@
         };
     }
 
+    global.addEventListener('hashchange', () => {
+        const hash = String(global.location?.hash || '');
+        if (!hash.includes('#Course_Feedback')) {
+            state.latestSnapshot = null;
+        }
+    });
+
     global.addEventListener(REQUEST_SNAPSHOT_EVENT, () => {
         if (state.latestSnapshot) {
             emit(WORKFLOW_EVENT, state.latestSnapshot);

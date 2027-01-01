@@ -121,7 +121,7 @@
             if (!row || typeof row !== 'object') return row;
             const next = { ...row };
             Object.keys(next).forEach((key) => {
-                if (NON_RATING_ROW_KEYS.has(key)) return;
+                if (!RATING_FIELD_SET.has(key)) return;
                 next[key] = ratingId;
             });
             next.Comments = commentUsed;

@@ -201,6 +201,12 @@ test('captures workflow payload and answers late snapshot requests', async () =>
     windowObj.dispatchEvent(new windowObj.CustomEvent('unfugly:feedback-request-snapshot'));
     const reEmitted = emitted.filter((e) => e.type === 'unfugly:feedback-workflow-captured');
     assert.equal(reEmitted.length, 2);
+
+    // Leaving #Course_Feedback clears stale snapshot so re-entry cannot reuse old pkValue/zccpn
+    windowObj.location.hash = '#WELCOME';
+    windowObj.dispatchEvent(new windowObj.Event('hashchange'));
+    windowObj.dispatchEvent(new windowObj.CustomEvent('unfugly:feedback-request-snapshot'));
+    assert.equal(emitted.filter((e) => e.type === 'unfugly:feedback-workflow-captured').length, 2);
 });
 
 test('coalesces 5 concurrent rating fieldoptions calls into 1 real call and caches subsequent calls', async () => {

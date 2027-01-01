@@ -159,6 +159,19 @@ test('buildAcademiaEditBody strips workflow/fieldoptions keys and populates all 
     assert.equal(prac[0].Comments, fb.PRESET_COMMENTS.Poor);
 });
 
+test('buildAcademiaEditBody preserves unknown future metadata keys in subform rows', () => {
+    const wf = new URLSearchParams(createSampleWorkflowBody());
+    const theory = JSON.parse(wf.get('Enter_Your_Feedback_Here_Theory'));
+    theory[0].Faculty_Internal_Meta = 'keep-me';
+    wf.set('Enter_Your_Feedback_Here_Theory', JSON.stringify(theory));
+
+    const result = fb.buildAcademiaEditBody(wf.toString(), 'Good', 'Nice class');
+    const out = new URLSearchParams(result.body);
+    const updatedTheory = JSON.parse(out.get('Enter_Your_Feedback_Here_Theory'));
+    assert.equal(updatedTheory[0].Faculty_Internal_Meta, 'keep-me');
+    assert.equal(updatedTheory[0].Punctuality, fb.ACADEMIA_OPTION_IDS.Good);
+});
+
 test('buildAcademiaEditBody throws when required meta or rows are missing', () => {
     assert.throws(() => fb.buildAcademiaEditBody('', 'Poor', 'ok'));
     assert.throws(() => fb.buildAcademiaEditBody('formid=123', 'Poor', 'ok'));

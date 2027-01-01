@@ -1378,6 +1378,12 @@ function bindFeedbackNetworkListeners() {
     if (unfuglyFeedbackState.listenersBound) return;
     unfuglyFeedbackState.listenersBound = true;
 
+    window.addEventListener('hashchange', () => {
+        if (!(window.location.hash || '').includes('#Course_Feedback')) {
+            unfuglyFeedbackState.latestSnapshot = null;
+        }
+    });
+
     window.addEventListener('unfugly:feedback-workflow-captured', (ev) => {
         const detail = ev && ev.detail;
         if (detail && detail.body) {
@@ -4070,6 +4076,195 @@ function handleCurrentPage() {
 
 //Event Listeners
 
+/**
+ * Keeps Academia's horizontal top navbar from overlapping the right-side icons
+ * (notifications, accessibility, NetID, avatar) when the window resizes.
+ * Reuses Zoho's own #hiddendMenu / ul.hidden_menu container so native click
+ * handlers stay intact.
+ */
+function initAcademiaNavbarResizeFix() {
+    if (window.__unfuglyNavbarResizeFixInit) return;
+    if (window.location.href.includes('creatorapp.zoho.com/srm_university/')) return;
+    window.__unfuglyNavbarResizeFixInit = true;
+
+    let isReflowing = false;
+    let resizeTimer = null;
+    let observedHeader = null;
+    let observedTopBar = null;
+    let resizeObserver = null;
+
+    function ensureHiddenMenu(navMenu) {
+        let hiddenMenuLi = navMenu.querySelector('#hiddendMenu');
+        if (hiddenMenuLi) {
+            const list = hiddenMenuLi.querySelector('ul.hidden_menu');
+            if (list) return { hiddenMenuLi, hiddenList: list };
+        }
+
+        hiddenMenuLi = document.createElement('li');
+        hiddenMenuLi.id = 'hiddendMenu';
+        hiddenMenuLi.className = 'pane_hidden_menu';
+        hiddenMenuLi.dataset.unfuglyCreated = '1';
+
+        const iconLink = document.createElement('a');
+        iconLink.setAttribute('aria-expanded', 'false');
+        iconLink.href = '#';
+        iconLink.dataset.cspNoop = '1';
+        iconLink.className = 'hidden_menu_icon';
+        iconLink.innerHTML = '<i class="fa fa-ellipsis-v" aria-hidden="true"></i>';
+
+        const menuWrap = document.createElement('div');
+        menuWrap.className = 'zc-nav-hidden-menu';
+        menuWrap.style.display = 'none';
+
+        const hiddenList = document.createElement('ul');
+        hiddenList.className = 'hidden_menu';
+        menuWrap.appendChild(hiddenList);
+
+        iconLink.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const willOpen = menuWrap.style.display === 'none';
+            menuWrap.style.display = willOpen ? 'block' : 'none';
+            iconLink.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', (ev) => {
+            if (!hiddenMenuLi.contains(ev.target)) {
+                menuWrap.style.display = 'none';
+                iconLink.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        hiddenMenuLi.appendChild(iconLink);
+        hiddenMenuLi.appendChild(menuWrap);
+        navMenu.appendChild(hiddenMenuLi);
+        return { hiddenMenuLi, hiddenList };
+    }
+
+    function reflowNavbarTabs() {
+        if (isReflowing) return;
+        const navMenu = document.querySelector('#zc_nav_menu');
+        const topBar = document.querySelector('#zc-header-top-bar-wrapper');
+        const header = document.querySelector('.zc-header');
+        if (!navMenu || !topBar || !header) return;
+
+        const navRect = navMenu.getBoundingClientRect();
+        const topBarRect = topBar.getBoundingClientRect();
+        const headerRect = header.getBoundingClientRect();
+        if (headerRect.width === 0 || topBarRect.width === 0 || navRect.height === 0) return;
+
+        // Only manage desktop horizontal tab bars (ignore vertical sidebar or mobile drawer)
+        const sampleItem = navMenu.querySelector('li[zc-nav-section][tab-component]');
+        const sampleTop = sampleItem ? sampleItem.getBoundingClientRect().top : navRect.top;
+        if (navRect.width < 260 || Math.abs(sampleTop - topBarRect.top) > 60) return;
+
+        isReflowing = true;
+        try {
+            const { hiddenMenuLi, hiddenList } = ensureHiddenMenu(navMenu);
+
+            // Collect all tab items in both main bar and overflow list, preserving original order
+            const directItems = Array.from(navMenu.children).filter(
+                (el) => el !== hiddenMenuLi && el.matches('li[zc-nav-section][tab-component]')
+            );
+            const hiddenItems = Array.from(hiddenList.children).filter(
+                (el) => el.matches('li[zc-nav-section][tab-component]')
+            );
+            const allItems = [...directItems, ...hiddenItems];
+            if (allItems.length === 0) return;
+
+            allItems.forEach((el, idx) => {
+                if (!el.dataset.unfuglyNavIdx) {
+                    el.dataset.unfuglyNavIdx = String(idx);
+                }
+            });
+            allItems.sort((a, b) => Number(a.dataset.unfuglyNavIdx) - Number(b.dataset.unfuglyNavIdx));
+
+            // Temporarily move every tab back onto the main bar to measure true natural widths
+            hiddenMenuLi.style.display = 'none';
+            for (const item of allItems) {
+                item.style.display = '';
+                navMenu.insertBefore(item, hiddenMenuLi);
+            }
+
+            // Compute horizontal budget between first tab and right-side icons (bell / a11y / NetID)
+            const leftEdge = allItems[0].getBoundingClientRect().left;
+            const rightLimit = Math.min(headerRect.right, topBarRect.left) - 16;
+            const availableWidth = Math.max(0, rightLimit - leftEdge);
+
+            const widths = allItems.map((el) => {
+                const w = el.getBoundingClientRect().width;
+                return w > 0 ? w : (el.offsetWidth || 0);
+            });
+            const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+
+            if (totalWidth <= availableWidth) {
+                hiddenMenuLi.style.display = 'none';
+                const wrap = hiddenMenuLi.querySelector('.zc-nav-hidden-menu');
+                if (wrap && hiddenMenuLi.dataset.unfuglyCreated === '1') {
+                    wrap.style.display = 'none';
+                }
+                return;
+            }
+
+            const moreReserve = 48;
+            const budgetWithMore = Math.max(0, availableWidth - moreReserve);
+            let usedWidth = 0;
+            let overflowStarted = false;
+
+            for (let i = 0; i < allItems.length; i += 1) {
+                if (!overflowStarted && (usedWidth + widths[i] <= budgetWithMore || i === 0)) {
+                    usedWidth += widths[i];
+                } else {
+                    overflowStarted = true;
+                    hiddenList.appendChild(allItems[i]);
+                }
+            }
+
+            hiddenMenuLi.style.display = hiddenList.children.length > 0 ? '' : 'none';
+            navMenu.appendChild(hiddenMenuLi);
+        } finally {
+            isReflowing = false;
+        }
+    }
+
+    function attachObservers() {
+        const header = document.querySelector('.zc-header');
+        const topBar = document.querySelector('#zc-header-top-bar-wrapper');
+        if (typeof ResizeObserver === 'function' && (header || topBar)) {
+            if (!resizeObserver) {
+                resizeObserver = new ResizeObserver(() => scheduleReflow());
+            }
+            if (header && header !== observedHeader) {
+                observedHeader = header;
+                resizeObserver.observe(header);
+            }
+            if (topBar && topBar !== observedTopBar) {
+                observedTopBar = topBar;
+                resizeObserver.observe(topBar);
+            }
+        }
+    }
+
+    function scheduleReflow(delayMs = 80) {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            attachObservers();
+            reflowNavbarTabs();
+        }, delayMs);
+    }
+
+    window.addEventListener('resize', () => scheduleReflow(80));
+    window.addEventListener('hashchange', () => scheduleReflow(200));
+    window.addEventListener('load', () => scheduleReflow(350));
+    setTimeout(() => {
+        attachObservers();
+        reflowNavbarTabs();
+    }, 350);
+    setTimeout(() => {
+        attachObservers();
+        reflowNavbarTabs();
+    }, 1200);
+}
+
 // Listen for hash changes (SPA navigation)
 window.addEventListener('hashchange', handleCurrentPage);
 
@@ -4078,7 +4273,11 @@ window.addEventListener('hashchange', handleCurrentPage);
 document.addEventListener('DOMContentLoaded', () => {
     console.log("DOMContentLoaded: Initializing handleCurrentPage.");
     handleCurrentPage();
+    initAcademiaNavbarResizeFix();
 });
+if (document.readyState !== 'loading') {
+    initAcademiaNavbarResizeFix();
+}
 
 // A MutationObserver to detect major DOM changes that might indicate a page load
 // in a single-page application (SPA) where the hash might not change but content does.
