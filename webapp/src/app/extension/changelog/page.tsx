@@ -35,22 +35,18 @@ const RELEASES: VersionRelease[] = [
     version: '3.0.6',
     launchDate: 'Jan 1, 2027',
     badge: 'Latest',
-    summary: 'Automatic Student Portal sign-in linking and active-only extension sessions.',
+    summary: 'Improved Student Portal identity linking.',
     extension: [
       {
-        title: 'Automatic Student Portal Account Linking',
-        description: 'When you sign in to Student Portal with your SRM Google account, Unfugly verifies your student identity to link your name and registration number to your profile automatically.',
-      },
-      {
-        title: 'Smarter Session Handling',
-        description: 'Extension sessions stay active while you are actively using Student Portal and clear automatically as soon as you log out or go idle.',
+        title: 'Better Identity Linking',
+        description: 'Improved identity linking when signing in to Student Portal so your profile stays connected more reliably.',
       },
     ],
   },
   {
     version: '3.0.5',
     launchDate: 'Jan 1, 2027',
-    summary: 'Redesigned inline Feedback Fast-Track with Fill & submit and Autofill & Review, faster filling, and Academia navbar fix.',
+    summary: 'Redesigned inline Feedback Fast-Track with Fill & submit and Autofill & Review, much faster filling, and Academia navbar fix.',
     extension: [
       {
         title: 'Inline Feedback Cards (No Floating Popups)',
@@ -58,15 +54,15 @@ const RELEASES: VersionRelease[] = [
       },
       {
         title: 'Fill & submit and Autofill & Review',
-        description: 'Choose Fill & submit to complete feedback in a couple of seconds, or Autofill & Review to fill every rating and comment so you can verify before submitting yourself. Ratings default to Poor with dynamic preset comment placeholders and an accurate +1 submission count.',
+        description: 'Choose Fill & submit to complete feedback in a couple of seconds, or Autofill & Review to fill every rating and comment so you can verify before submitting yourself. Ratings default to Poor with smart preset comment placeholders.',
       },
       {
         title: 'Much Faster Autofill & Cleaner Resets',
-        description: 'Reduced Academia rating option lookups from ~100 requests to 1 cached call and switched to direct dropdown selection so ratings do not get dropped. Unfugly Reset clears fields cleanly, and already-completed feedback pages load without delay.',
+        description: 'Feedback autofill is now much faster — down from ~25-30 seconds to just a few seconds on Academia. Reset clears fields cleanly, and already-completed feedback pages open without delay.',
       },
       {
-        title: 'Academia Navbar Resize Fix & Dark Scrollbar',
-        description: 'Fixed top navigation bar tabs overlapping notification and profile icons when resizing the browser window on Academia, and matched the feedback comment box scrollbar to dark mode.',
+        title: 'Academia Navbar Resize Fix',
+        description: 'Fixed top navigation bar tabs overlapping notification and profile icons when resizing the browser window on Academia.',
       },
     ],
   },
