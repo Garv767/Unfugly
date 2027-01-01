@@ -119,9 +119,63 @@ if (chrome.webRequest && chrome.webRequest.onBeforeRequest) {
     },
     ['requestBody']
   );
+
+  // Clear the 5m SP extension JWT immediately when SP navigates to Logout.jsp (manual or idle timeout).
+  chrome.webRequest.onBeforeRequest.addListener(
+    () => {
+      chrome.storage.local.remove('unfuglyExtensionToken');
+    },
+    {
+      urls: ['https://sp.srmist.edu.in/srmiststudentportal/students/template/Logout.jsp*'],
+      types: ['main_frame', 'sub_frame']
+    }
+  );
+}
+
+function handleRefreshSpExtensionToken(sendResponse) {
+  chrome.storage.local.get(['unfuglyExtensionToken'], async (res) => {
+    const token = String(res.unfuglyExtensionToken || '').trim();
+    if (!token) {
+      sendResponse({ success: false, reason: 'missing_token' });
+      return;
+    }
+    try {
+      const resp = await fetch('https://unfugly-backend.onrender.com/api/v2/auth/refresh-sp-token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (resp.status === 401 || resp.status === 403) {
+        chrome.storage.local.remove('unfuglyExtensionToken');
+        sendResponse({ success: false, reason: 'expired' });
+        return;
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.extensionToken) {
+        chrome.storage.local.set({ unfuglyExtensionToken: String(data.extensionToken) });
+        sendResponse({ success: true });
+        return;
+      }
+      sendResponse({ success: false, reason: 'refresh_failed' });
+    } catch (_) {
+      sendResponse({ success: false, reason: 'network_error' });
+    }
+  });
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === "clear_sp_extension_token") {
+    chrome.storage.local.remove('unfuglyExtensionToken', () => sendResponse({ success: true }));
+    return true;
+  }
+
+  if (request.action === "refresh_sp_extension_token") {
+    handleRefreshSpExtensionToken(sendResponse);
+    return true;
+  }
+
   if (request.action === "trigger_update") {
     chrome.runtime.requestUpdateCheck((status, details) => {
       UnfuglyLog.info('SYS_01', `Update check status: ${status}`);

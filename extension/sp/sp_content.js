@@ -1878,6 +1878,46 @@ function isSpLoginPage() {
     return false;
 }
 
+// Keep the 5m SP extension JWT aligned with SP's active/idle lifecycle:
+// clear immediately on login/logout pages or Logout.jsp clicks, and refresh every 60s only while active.
+(function initSpSessionLifecycle() {
+    const clearToken = () => {
+        try { chrome.runtime.sendMessage({ action: 'clear_sp_extension_token' }, () => void chrome.runtime.lastError); } catch (_) {}
+    };
+
+    if (isSpLoginPage()) {
+        clearToken();
+        return;
+    }
+
+    let lastActivityAt = Date.now();
+    let lastRefreshAt = 0;
+    const IDLE_WINDOW_MS = 4 * 60 * 1000;
+    const REFRESH_INTERVAL_MS = 60 * 1000;
+
+    const markActive = () => { lastActivityAt = Date.now(); };
+    ['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach((evt) => {
+        document.addEventListener(evt, markActive, { passive: true });
+    });
+
+    document.addEventListener('click', (e) => {
+        const link = e.target && e.target.closest ? e.target.closest('a[href*="Logout.jsp"]') : null;
+        if (link) clearToken();
+    }, true);
+
+    setInterval(() => {
+        if (isSpLoginPage()) {
+            clearToken();
+            return;
+        }
+        const now = Date.now();
+        if (now - lastActivityAt < IDLE_WINDOW_MS && now - lastRefreshAt >= REFRESH_INTERVAL_MS) {
+            lastRefreshAt = now;
+            try { chrome.runtime.sendMessage({ action: 'refresh_sp_extension_token' }, () => void chrome.runtime.lastError); } catch (_) {}
+        }
+    }, REFRESH_INTERVAL_MS);
+})();
+
 function openUnfugliedSpPage() {
     if (isSpLoginPage()) {
         try { sessionStorage.removeItem('unfugly_sp_active_view'); } catch (_) {}
